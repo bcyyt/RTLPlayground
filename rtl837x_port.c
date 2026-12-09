@@ -628,11 +628,22 @@ static bool mab_table_ready(void)
 
 bool port_l2_mac_on_port(uint8_t port, __xdata uint8_t *mac) __banked
 {
-	__xdata uint16_t start = 0;
+	__xdata uint16_t next;
+
+	return port_l2_mac_next(0, port, mac, &next);
+}
+
+/* Cursor-based L2 unicast table scan: returns the first learned unicast MAC
+ * on `port` at or after table entry `start`. On a match *next receives the
+ * resume cursor (entry after the match); on exhaustion *next is the table
+ * end. Serves the per-port SNMP MAC list (column 20). */
+bool port_l2_mac_next(uint16_t start, uint8_t port, __xdata uint8_t *mac, __xdata uint16_t *next) __banked
+{
 	__xdata uint16_t entry;
 	uint8_t entry_port;
 	uint8_t mac0, mac1;
 
+	*next = 0x1000;
 	if (!mab_table_ready())
 		return false;
 	while (start < 0x1000) {
@@ -646,6 +657,7 @@ bool port_l2_mac_on_port(uint8_t port, __xdata uint8_t *mac) __banked
 		entry = (((uint16_t)sfr_data[2] & 0x0f) << 8) | sfr_data[3];
 		if (entry < start)
 			return false;
+		*next = entry + 1;
 		reg_read_m(RTL837x_L2_DATA_OUT_B);
 		if (sfr_data[0] & 0x20) {
 			entry_port = (sfr_data[0] >> 6) & 0x3;

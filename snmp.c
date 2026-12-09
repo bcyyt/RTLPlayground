@@ -42,7 +42,7 @@ static __xdata uint8_t excess;
 /* column lists are in numeric order, independently of selector order. */
 static __code const uint8_t syscols[] = {1, 3, 4, 5, 6};
 static __code const uint8_t ifcols[] = {1, 2, 3, 5, 7, 8, 10, 11, 14, 16, 17, 20};
-static __code const uint8_t xcols[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 18};
+static __code const uint8_t xcols[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 18, 20};
 
 void snmp_init(void) __banked
 {
@@ -479,6 +479,22 @@ static bool value(void)
 	port = chip_port(index);
 	if (group == 31 && col == 18) {
 		text_x(port_names[port], PORT_NAME_SIZE);
+		return true;
+	}
+	if (group == 31 && col == 20) {
+		/* Learned unicast MAC list on this port: raw 6 bytes per MAC,
+		 * up to SNMP_PORT_MAC_MAX entries (carbon topology grouping) */
+		__xdata uint8_t blob[6 * SNMP_PORT_MAC_MAX];
+		__xdata uint16_t cursor = 0;
+		__xdata uint8_t n = 0, m[6], i;
+
+		while (n < SNMP_PORT_MAC_MAX &&
+		       port_l2_mac_next(cursor, port, m, &cursor)) {
+			for (i = 0; i < 6; ++i)
+				blob[6 * n + i] = m[i];
+			++n;
+		}
+		bytes(ASN_OCTET_STRING, blob, 6 * n);
 		return true;
 	}
 	if (group == 2 && col == 7) {
