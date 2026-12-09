@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 /* Per-port learned unicast MAC list cap (blob = 6 bytes each). */
-#define SNMP_PORT_MAC_MAX 12
+#define SNMP_PORT_MAC_MAX 24
 /* Native ASIC snapshot, most significant byte first; no software extension. */
 struct snmp_counter {
 	uint8_t bytes[8];
