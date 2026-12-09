@@ -1,6 +1,7 @@
 #include "rtl837x_common.h"
 #include "rtl837x_sfr.h"
 #include "rtl837x_regs.h"
+#include "rtl837x_port.h"
 #include "machine.h"
 #include "snmp_hw.h"
 
@@ -16,6 +17,22 @@ void snmp_hw_init(void) __banked
 {
 	/* Establish the recovery state explicitly, independent of the CRT. */
 	fault = 0;
+}
+
+/* Learned unicast MAC list on `port`, raw 6 bytes per MAC into blob.
+ * *count receives the payload bytes (6 * MACs). Full-table L2 walk per call. */
+bool snmp_hw_port_macs(uint8_t port, __xdata uint8_t *blob, __xdata uint8_t *count) __banked
+{
+	__xdata uint8_t n = 0, m[6], i;
+	__xdata uint16_t cursor = 0;
+
+	while (n < SNMP_PORT_MAC_MAX && port_l2_mac_next(cursor, port, m, &cursor)) {
+		for (i = 0; i < 6; ++i)
+			blob[6 * n + i] = m[i];
+		++n;
+	}
+	*count = 6 * n;
+	return true;
 }
 
 /* The host edge models SFR command completion, including a stuck engine. */
