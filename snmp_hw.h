@@ -24,7 +24,11 @@ bool snmp_hw_admin(uint8_t port, __xdata uint8_t *__xdata state) __banked;
 /* Learned unicast MAC list on `port`: raw 6 bytes per MAC into blob.
  * *count receives the total payload bytes (6 * MACs, 0 on idle port).
  * Walks the L2 table; may take ~100ms per call on a full table. */
-bool snmp_hw_port_macs(uint8_t port, __xdata uint8_t *blob, __xdata uint8_t *count) __banked;
+bool snmp_hw_port_macs(uint8_t port) __banked;
+/* Result of the last snmp_hw_port_macs call: raw 6 bytes per learned MAC
+ * and the payload length. XDATA statics: zero IRAM footprint. */
+extern __xdata uint8_t snmp_mac_blob[6 * SNMP_PORT_MAC_MAX];
+extern __xdata uint8_t snmp_mac_blob_len;
 /* A timed-out statistics request refuses further requests, without touching the
  * engine, until the SFR engine and STAT_GET are both observed idle; the next
  * counter request then recovers. A failed request never alters the caller's counter. */

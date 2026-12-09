@@ -483,12 +483,11 @@ static bool value(void)
 	}
 	if (group == 31 && col == 20) {
 		/* Learned unicast MAC list on this port: raw 6 bytes per MAC
-		 * (carbon topology per-port device grouping). */
-		__xdata uint8_t blob[6 * SNMP_PORT_MAC_MAX], n;
-
-		if (!snmp_hw_port_macs(port, blob, &n))
+		 * (carbon topology per-port device grouping). No locals: the
+		 * result blob is a module static in snmp_hw.c (IRAM is full). */
+		if (!snmp_hw_port_macs(port))
 			return false;
-		bytes(ASN_OCTET_STRING, blob, n);
+		bytes(ASN_OCTET_STRING, snmp_mac_blob, snmp_mac_blob_len);
 		return true;
 	}
 	if (group == 2 && col == 7) {

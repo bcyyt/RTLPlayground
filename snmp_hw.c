@@ -19,19 +19,26 @@ void snmp_hw_init(void) __banked
 	fault = 0;
 }
 
-/* Learned unicast MAC list on `port`, raw 6 bytes per MAC into blob.
- * *count receives the payload bytes (6 * MACs). Full-table L2 walk per call. */
-bool snmp_hw_port_macs(uint8_t port, __xdata uint8_t *blob, __xdata uint8_t *count) __banked
+/* Learned unicast MAC list on `port` into the module blob; raw 6 bytes per
+ * MAC, snmp_mac_blob_len = 6 * MACs. Walks the full L2 table per call. */
+__xdata uint8_t snmp_mac_blob[6 * SNMP_PORT_MAC_MAX];
+__xdata uint8_t snmp_mac_blob_len;
+
+bool snmp_hw_port_macs(uint8_t port) __banked
 {
 	__xdata uint8_t n = 0, m[6], i;
-	__xdata uint16_t cursor = 0;
 
-	while (n < SNMP_PORT_MAC_MAX && port_l2_mac_next(cursor, port, m, &cursor)) {
+	snmp_mac_blob_len = 0;
+	if (!port_l2_mac_on_port(port, m))
+		return true;
+	do {
 		for (i = 0; i < 6; ++i)
-			blob[6 * n + i] = m[i];
+			snmp_mac_blob[6 * n + i] = m[i];
 		++n;
-	}
-	*count = 6 * n;
+		if (n >= SNMP_PORT_MAC_MAX)
+			break;
+	} while (port_l2_mac_next(port, m));
+	snmp_mac_blob_len = 6 * n;
 	return true;
 }
 

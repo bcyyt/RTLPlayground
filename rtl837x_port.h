@@ -50,7 +50,10 @@ uint8_t port_l2_forget(void) __banked;
 void port_l2_learned(void) __banked;
 uint16_t port_link_mask(void) __banked;
 bool port_l2_mac_on_port(uint8_t port, __xdata uint8_t *mac) __banked;
-bool port_l2_mac_next(uint16_t start, uint8_t port, __xdata uint8_t *mac, __xdata uint16_t *next) __banked;
+/* Continuation of port_l2_mac_on_port: next learned MAC on the port; the
+ * walk cursor is module-static. No parameter or frame growth vs. the
+ * original signature (IRAM on this target is exhausted at link time). */
+bool port_l2_mac_next(uint8_t port, __xdata uint8_t *mac) __banked;
 void port_stats_print(void) __banked;
 void port_media_show(uint8_t port) __banked;
 int8_t vlan_get(uint16_t vlan) __banked;
