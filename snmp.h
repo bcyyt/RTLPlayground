@@ -4,7 +4,6 @@
 #include <stdbool.h>
 #define SNMP_PORT 161
 #define SNMP_MAX_MESSAGE 484
-#define SNMP_PORT_MAC_MAX 12
 #define SNMP_MAX_VARBINDS 8
 #define SNMP_MAX_ARCS 32
 /* BER identifiers, SNMPv2c operations and protocol error/exception values. */

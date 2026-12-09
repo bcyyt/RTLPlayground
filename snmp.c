@@ -482,19 +482,13 @@ static bool value(void)
 		return true;
 	}
 	if (group == 31 && col == 20) {
-		/* Learned unicast MAC list on this port: raw 6 bytes per MAC,
-		 * up to SNMP_PORT_MAC_MAX entries (carbon topology grouping) */
-		__xdata uint8_t blob[6 * SNMP_PORT_MAC_MAX];
-		__xdata uint16_t cursor = 0;
-		__xdata uint8_t n = 0, m[6], i;
+		/* Learned unicast MAC list on this port: raw 6 bytes per MAC
+		 * (carbon topology per-port device grouping). */
+		__xdata uint8_t blob[6 * SNMP_PORT_MAC_MAX], n;
 
-		while (n < SNMP_PORT_MAC_MAX &&
-		       port_l2_mac_next(cursor, port, m, &cursor)) {
-			for (i = 0; i < 6; ++i)
-				blob[6 * n + i] = m[i];
-			++n;
-		}
-		bytes(ASN_OCTET_STRING, blob, 6 * n);
+		if (!snmp_hw_port_macs(port, blob, &n))
+			return false;
+		bytes(ASN_OCTET_STRING, blob, n);
 		return true;
 	}
 	if (group == 2 && col == 7) {
