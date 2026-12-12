@@ -316,53 +316,59 @@ static bool object_prefix(void) __reentrant
 			return false;
 	return true;
 }
+/* Resume-seek state: module statics because internal RAM (OSEG) on this target
+ * is exhausted and a five-byte local frame does not fit. Single main-loop
+ * owner, never reentered. */
+static __xdata volatile uint8_t seek_group, seek_col, seek_index;
+static __xdata volatile uint16_t seek_k;
+
 static uint8_t lookup(__xdata uint16_t resume)
 {
 	/* SDCC 4.5.0 #15242 otherwise emits three one-byte DATA spills
 	 * (_lookup_sloc0/1/4), reducing the already small stack region.
 	 * Single main-loop owner: volatile controls placement, not concurrency. */
-	__xdata volatile uint8_t group, column, index, c, g0, c0, i0, prefix = 0;
+	__xdata volatile uint8_t group, column, index, c, prefix = 0;
 	/* resume 0: first object after (GET: equal to) the OID in arcs; else the first object
 	 * after ordinal `resume`. Ordinals count every slot, absent ports included:
 	 * 5 system slots, then ifNumber plus 12 interface columns of 9 = 109, then
 	 * 16 vendor columns of 9 = 144, 258 in total. A GETBULK row resumes here,
 	 * so jump straight to that slot instead of counting from the first one. */
-	__xdata volatile uint16_t s = 0, k;
+	__xdata volatile uint16_t s = 0;
 	if (!resume) {
-		g0 = 1;
-		c0 = 0;
-		i0 = 1;
+		seek_group = 1;
+		seek_col = 0;
+		seek_index = 1;
 	} else if (resume <= 5) {
-		g0 = 1;
-		c0 = resume - 1;
-		i0 = 1;
+		seek_group = 1;
+		seek_col = resume - 1;
+		seek_index = 1;
 	} else if (resume == 6) {
-		g0 = 2;
-		c0 = 0;
-		i0 = 1;
+		seek_group = 2;
+		seek_col = 0;
+		seek_index = 1;
 	} else if (resume <= 114) {
-		k = resume - 7;
-		g0 = 2;
-		c0 = 1;
+		seek_k = resume - 7;
+		seek_group = 2;
+		seek_col = 1;
 		/* No 16-bit division: the __divuint library needs its own OSEG
 		 * workspace, and internal RAM on this target has none to spare. */
-		while (k >= 9) {
-			k -= 9;
-			++c0;
+		while (seek_k >= 9) {
+			seek_k -= 9;
+			++seek_col;
 		}
-		i0 = 1 + k;
+		seek_index = 1 + seek_k;
 	} else {
-		k = resume - 115;
-		g0 = 31;
-		c0 = 0;
-		while (k >= 9) {
-			k -= 9;
-			++c0;
+		seek_k = resume - 115;
+		seek_group = 31;
+		seek_col = 0;
+		while (seek_k >= 9) {
+			seek_k -= 9;
+			++seek_col;
 		}
-		i0 = 1 + k;
+		seek_index = 1 + seek_k;
 	}
 	for (group = 1; group <= 31; group = group == 1 ? 2 : group == 2 ? 31 : 32) {
-		if (group < g0) {
+		if (group < seek_group) {
 			s += group == 1 ? 5 : 109;
 			continue;
 		}
@@ -373,13 +379,13 @@ static uint8_t lookup(__xdata uint16_t resume)
 			column = group == 1   ? syscols[c]
 				 : group == 2 ? (c ? ifcols[c - 1] : 0)
 					      : xcols[c];
-			if (group == g0 && c < c0) {
+			if (group == seek_group && c < seek_col) {
 				s += (group == 1 || !column) ? 1 : 9;
 				continue;
 			}
 			for (index = 1; index <= (group == 1 || !column ? 1 : 9); ++index) {
 				++s;
-				if (group == g0 && c == c0 && index < i0)
+				if (group == seek_group && c == seek_col && index < seek_index)
 					continue;
 				if (group != 1 && column && chip_port(index) == 255)
 					continue;
