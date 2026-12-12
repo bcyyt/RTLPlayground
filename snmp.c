@@ -533,11 +533,19 @@ static bool value(void)
 	}
 	if (group == 31 && col == 20) {
 		/* Learned unicast MAC list on this port: raw 6 bytes per MAC
-		 * (carbon topology per-port device grouping). No locals: the
-		 * result blob is a module static in snmp_hw.c (IRAM is full). */
+		 * (carbon topology per-port device grouping). With the bucket
+		 * cache one table traversal serves every port of the request;
+		 * the agent drops the cache once the reply is built. */
+#if SNMP_PER_PORT_MAC_CACHE
+		if (!snmp_hw_all_macs())
+			return false;
+		bytes(ASN_OCTET_STRING, &snmp_mac_buckets[port][0][0],
+		      snmp_mac_bucket_count[port] * 6);
+#else
 		if (!snmp_hw_port_macs(port))
 			return false;
 		bytes(ASN_OCTET_STRING, snmp_mac_blob, snmp_mac_blob_len);
+#endif
 		return true;
 	}
 	if (group == 2 && col == 7) {
@@ -756,6 +764,10 @@ uint16_t snmp_process(__xdata const uint8_t *__xdata input, __xdata uint16_t len
 			return 0;
 	}
 	request = input;
+#if SNMP_PER_PORT_MAC_CACHE
+	/* The per-port MAC buckets are valid for this request only. */
+	snmp_hw_macs_invalidate();
+#endif
 	if (!parse(length))
 		return 0;
 	pos = SNMP_MAX_MESSAGE;

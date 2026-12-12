@@ -266,7 +266,7 @@ bool sfp_read_block(uint8_t slot, uint8_t reg, uint8_t len) __banked __reentrant
  * pin: GPIO pin number 0-63
  * mode: GPIO_PULL_NONE, GPIO_PULL_UP or GPIO_PULL_DOWN
  */
-void gpio_set_pull_mode(uint8_t pin, uint8_t mode) __banked
+void gpio_set_pull_mode(uint8_t pin, uint8_t mode) __banked __reentrant
 {
 	uint8_t bit;
 	uint16_t pull_en;

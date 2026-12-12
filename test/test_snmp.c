@@ -101,6 +101,28 @@ bool snmp_hw_port_macs(uint8_t port)
 	return true;
 }
 
+#if SNMP_PER_PORT_MAC_CACHE
+/* The agent now reads the per-port buckets; fill them from the same mock
+ * table so the wire assertions stay identical to the per-port scan. */
+uint8_t snmp_mac_buckets[SNMP_MAC_BUCKETS][SNMP_PORT_MAC_MAX][6];
+uint8_t snmp_mac_bucket_count[SNMP_MAC_BUCKETS];
+
+void snmp_hw_macs_invalidate(void) { }
+
+bool snmp_hw_all_macs(void)
+{
+	uint8_t port, i, n;
+
+	for (port = 0; port < SNMP_MAC_BUCKETS; port++) {
+		n = mock_mac_count[port];
+		snmp_mac_bucket_count[port] = n;
+		for (i = 0; i < n * 6; i++)
+			snmp_mac_buckets[port][i / 6][i % 6] = mock_macs[port][i / 6][i % 6];
+	}
+	return true;
+}
+#endif
+
 
 /* ---- request builder (BER), one small helper per nesting level ---- */
 static uint8_t req[SNMP_MAX_MESSAGE];

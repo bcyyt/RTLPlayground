@@ -73,7 +73,7 @@ static clock_time_t clock_time(void)
  *
  */
 void
-timer_set(__xdata struct timer *t, clock_time_t interval)
+timer_set(__xdata struct timer *t, clock_time_t interval) __reentrant
 {
   t->interval = interval;
   t->start = clock_time();

@@ -42,6 +42,44 @@ bool snmp_hw_port_macs(uint8_t port) __banked
 	return true;
 }
 
+#if SNMP_PER_PORT_MAC_CACHE
+__xdata uint8_t snmp_mac_buckets[SNMP_MAC_BUCKETS][SNMP_PORT_MAC_MAX][6];
+__xdata uint8_t snmp_mac_bucket_count[SNMP_MAC_BUCKETS];
+static __xdata uint8_t mac_cache_valid;
+
+void snmp_hw_macs_invalidate(void) __banked
+{
+	mac_cache_valid = 0;
+}
+
+/* One whole-table traversal fills a bucket per chip port. The agent
+ * invalidates the cache at the start of every request, so a GETBULK covering
+ * all ports costs a single scan rather than one per port. Local state is all
+ * XDATA: the banked call path must not grow the internal-RAM overlay. */
+bool snmp_hw_all_macs(void) __banked
+{
+	__xdata uint8_t mac[6], port, i, n;
+
+	if (mac_cache_valid)
+		return true;
+	for (i = 0; i < SNMP_MAC_BUCKETS; i++)
+		snmp_mac_bucket_count[i] = 0;
+	port_l2_mac_walk_begin();
+	while (port_l2_mac_walk_next(mac, &port)) {
+		if (port >= SNMP_MAC_BUCKETS)
+			continue;
+		n = snmp_mac_bucket_count[port];
+		if (n >= SNMP_PORT_MAC_MAX)
+			continue;
+		for (i = 0; i < 6; i++)
+			snmp_mac_buckets[port][n][i] = mac[i];
+		snmp_mac_bucket_count[port] = n + 1;
+	}
+	mac_cache_valid = 1;
+	return true;
+}
+#endif
+
 /* The host edge models SFR command completion, including a stuck engine. */
 #ifdef RTLP_HOST_TEST
 extern void snmp_hw_command(uint16_t reg, uint8_t command);

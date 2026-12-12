@@ -628,7 +628,7 @@ static bool mab_table_ready(void)
 
 static __xdata uint16_t l2_walk_cursor;
 
-bool port_l2_mac_on_port(uint8_t port, __xdata uint8_t *mac) __banked
+bool port_l2_mac_on_port(uint8_t port, __xdata uint8_t *mac) __banked __reentrant
 {
 	l2_walk_cursor = 0;
 	return port_l2_mac_next(port, mac);
@@ -637,9 +637,11 @@ bool port_l2_mac_on_port(uint8_t port, __xdata uint8_t *mac) __banked
 /* Continuation walk of port_l2_mac_on_port; l2_walk_cursor holds the resume
  * point. Exhaustion parks the cursor at the table end. Same parameter set
  * as port_l2_mac_on_port: no OSEG growth on the SNMP call chain. */
-bool port_l2_mac_next(uint8_t port, __xdata uint8_t *mac) __banked
+bool port_l2_mac_next(uint8_t port, __xdata uint8_t *mac) __banked __reentrant
 {
-	__xdata uint16_t start = l2_walk_cursor, entry;
+	/* A reentrant function may not hold xdata locals, so the walk cursor is
+	 * copied onto the stack for the duration of the scan. */
+	uint16_t start = l2_walk_cursor, entry;
 	uint8_t entry_port;
 	uint8_t mac0, mac1;
 
@@ -678,6 +680,64 @@ bool port_l2_mac_next(uint8_t port, __xdata uint8_t *mac) __banked
 			}
 		}
 		start = entry + 1;
+	}
+	l2_walk_cursor = 0x1000;
+	return false;
+}
+
+/* Whole-table walk for the SNMP per-port MAC column. One traversal reports
+ * every learned unicast entry with its chip port, so a GETBULK covering all
+ * nine ports costs one table scan instead of one per port. */
+void port_l2_mac_walk_begin(void) __banked
+{
+	l2_walk_cursor = 0;
+}
+
+/* Walk state lives in module-static XDATA: internal RAM (OSEG) on this target
+ * has no room for another 7-byte frame. Main-loop owner, never reentered. */
+static __xdata uint16_t walk_start, walk_entry;
+static __xdata uint8_t walk_entry_port, walk_mac0, walk_mac1;
+
+bool port_l2_mac_walk_next(__xdata uint8_t *mac, __xdata uint8_t *port) __banked
+{
+	walk_start = l2_walk_cursor;
+
+	if (!mab_table_ready())
+		return false;
+	while (walk_start < 0x1000) {
+		reg_read_m(RTL837x_TBL_DATA_0);
+		REG_WRITE(RTL837x_TBL_DATA_0, sfr_data[0], sfr_data[1] & 0xfc,
+			  sfr_data[2] | (TBL_LUTREAD_NEXT_L2UC << 6), sfr_data[3]);
+		REG_WRITE(RTL837X_TBL_CTRL, walk_start >> 8, walk_start, TBL_L2_UNICAST, TBL_EXECUTE);
+		if (!mab_table_ready())
+			return false;
+		reg_read_m(RTL837x_TBL_DATA_0);
+		walk_entry = (((uint16_t)sfr_data[2] & 0x0f) << 8) | sfr_data[3];
+		if (walk_entry < walk_start) {
+			l2_walk_cursor = 0x1000;
+			return false;
+		}
+		reg_read_m(RTL837x_L2_DATA_OUT_B);
+		if (sfr_data[0] & 0x20) {
+			walk_entry_port = (sfr_data[0] >> 6) & 0x3;
+			walk_mac0 = sfr_data[2];
+			walk_mac1 = sfr_data[3];
+			reg_read_m(RTL837x_L2_DATA_OUT_C);
+			walk_entry_port |= (sfr_data[3] & 0x3) << 2;
+			if (!(sfr_data[1] & 0x1) && !(walk_mac0 & 0x1)) {
+				mac[0] = walk_mac0;
+				mac[1] = walk_mac1;
+				reg_read_m(RTL837x_L2_DATA_OUT_A);
+				mac[2] = sfr_data[0];
+				mac[3] = sfr_data[1];
+				mac[4] = sfr_data[2];
+				mac[5] = sfr_data[3];
+				*port = walk_entry_port;
+				l2_walk_cursor = walk_entry + 1;
+				return true;
+			}
+		}
+		walk_start = walk_entry + 1;
 	}
 	l2_walk_cursor = 0x1000;
 	return false;

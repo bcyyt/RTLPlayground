@@ -934,7 +934,7 @@ void delay(uint16_t t)
  * Adds the TX header to a frame buffer and calls nic_tx_packet to send the packet
  * over the wire. vlan selects the optional 802.1Q tag; 0 sends untagged.
  */
-void tcpip_output_vlan(__xdata uint8_t *buffer, uint16_t len, uint16_t vlan)
+void tcpip_output_vlan(__xdata uint8_t *buffer, uint16_t len, uint16_t vlan) __reentrant
 {
 	__xdata struct nonq_frame *frame = (__xdata struct nonq_frame *)buffer;
 	__xdata struct q_frame *tagged = (__xdata struct q_frame *)buffer;

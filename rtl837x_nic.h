@@ -11,7 +11,9 @@ bool nic_rx_packet(__xdata uint8_t *buffer, uint16_t ring_ptr) __reentrant;
 
 /* buffer starts at the eight-byte NIC descriptor; len excludes that
  * descriptor. ring_ptr is the ASIC TX position in eight-byte slots. */
-bool nic_tx_packet(__xdata uint8_t *buffer, uint16_t len, uint16_t ring_ptr);
+/* __reentrant keeps len/ring_ptr on the stack so their direct-RAM parameter
+ * slots no longer pin the internal RAM that OSEG needs. */
+bool nic_tx_packet(__xdata uint8_t *buffer, uint16_t len, uint16_t ring_ptr) __reentrant;
 
 /* RX DMA in eight-byte units. ring_ptr must start inside the configured
  * RX ring; the hardware wraps transfers that cross its end. */
