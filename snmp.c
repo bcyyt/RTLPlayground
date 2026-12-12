@@ -343,13 +343,23 @@ static uint8_t lookup(__xdata uint16_t resume)
 	} else if (resume <= 114) {
 		k = resume - 7;
 		g0 = 2;
-		c0 = 1 + k / 9;
-		i0 = 1 + k % 9;
+		c0 = 1;
+		/* No 16-bit division: the __divuint library needs its own OSEG
+		 * workspace, and internal RAM on this target has none to spare. */
+		while (k >= 9) {
+			k -= 9;
+			++c0;
+		}
+		i0 = 1 + k;
 	} else {
 		k = resume - 115;
 		g0 = 31;
-		c0 = k / 9;
-		i0 = 1 + k % 9;
+		c0 = 0;
+		while (k >= 9) {
+			k -= 9;
+			++c0;
+		}
+		i0 = 1 + k;
 	}
 	for (group = 1; group <= 31; group = group == 1 ? 2 : group == 2 ? 31 : 32) {
 		if (group < g0) {
