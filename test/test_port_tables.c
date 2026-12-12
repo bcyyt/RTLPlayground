@@ -201,6 +201,35 @@ static void t_flush(void)
 	CHECK(hw_l2_find(c, 1) == 0 && hw_l2_find(b, 1) != 0, "forget-all drops every learned entry and keeps the static one");
 }
 
+static void t_l2_walk(void)
+{
+	const uint8_t a[6] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x01 };
+	const uint8_t b[6] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x02 };
+	const uint8_t c[6] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x03 };
+	const uint8_t d[6] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x04 };
+	uint8_t mac[6], port;
+
+	printf("[test] whole-table walk reports every learned unicast with its port\n");
+	hw_reset();
+	hw_l2_put(0x010, a, 1, 4, false);
+	hw_l2_put(0x020, b, 1, 5, false);
+	hw_l2_put(0x030, c, 1, 4, false);
+	hw_l2_put(0x040, d, 1, 6, true);
+
+	port_l2_mac_walk_begin();
+	CHECK(port_l2_mac_walk_next(mac, &port) && !memcmp(mac, a, 6) && port == 4,
+	      "first learned entry comes back with its port");
+	CHECK(port_l2_mac_walk_next(mac, &port) && !memcmp(mac, b, 6) && port == 5,
+	      "second entry is on the next port");
+	CHECK(port_l2_mac_walk_next(mac, &port) && !memcmp(mac, c, 6) && port == 4,
+	      "entries come back in table order, not grouped by port");
+	CHECK(!port_l2_mac_walk_next(mac, &port), "the static entry is skipped and the walk ends");
+
+	port_l2_mac_walk_begin();
+	CHECK(port_l2_mac_walk_next(mac, &port) && !memcmp(mac, a, 6) && port == 4,
+	      "begin resets the cursor for the next request");
+}
+
 static void t_lag(void)
 {
 	printf("[test] trunk membership and its hash seed\n");
@@ -225,6 +254,7 @@ int main(void)
 	t_static_mgmt();
 	t_static_user();
 	t_flush();
+	t_l2_walk();
 	t_lag();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
 	return tests_failed ? 1 : 0;

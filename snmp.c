@@ -321,11 +321,41 @@ static uint8_t lookup(__xdata uint16_t resume)
 	/* SDCC 4.5.0 #15242 otherwise emits three one-byte DATA spills
 	 * (_lookup_sloc0/1/4), reducing the already small stack region.
 	 * Single main-loop owner: volatile controls placement, not concurrency. */
-	__xdata volatile uint8_t group, column, index, c, prefix = 0;
+	__xdata volatile uint8_t group, column, index, c, g0, c0, i0, prefix = 0;
 	/* resume 0: first object after (GET: equal to) the OID in arcs; else the first object
-	 * after ordinal `resume`. Ordinals count every slot, absent ports included. */
-	__xdata volatile uint16_t s = 0;
+	 * after ordinal `resume`. Ordinals count every slot, absent ports included:
+	 * 5 system slots, then ifNumber plus 12 interface columns of 9 = 109, then
+	 * 16 vendor columns of 9 = 144, 258 in total. A GETBULK row resumes here,
+	 * so jump straight to that slot instead of counting from the first one. */
+	__xdata volatile uint16_t s = 0, k;
+	if (!resume) {
+		g0 = 1;
+		c0 = 0;
+		i0 = 1;
+	} else if (resume <= 5) {
+		g0 = 1;
+		c0 = resume - 1;
+		i0 = 1;
+	} else if (resume == 6) {
+		g0 = 2;
+		c0 = 0;
+		i0 = 1;
+	} else if (resume <= 114) {
+		k = resume - 7;
+		g0 = 2;
+		c0 = 1 + k / 9;
+		i0 = 1 + k % 9;
+	} else {
+		k = resume - 115;
+		g0 = 31;
+		c0 = k / 9;
+		i0 = 1 + k % 9;
+	}
 	for (group = 1; group <= 31; group = group == 1 ? 2 : group == 2 ? 31 : 32) {
+		if (group < g0) {
+			s += group == 1 ? 5 : 109;
+			continue;
+		}
 		for (c = 0; c < (group == 1   ? sizeof(syscols)
 				 : group == 2 ? sizeof(ifcols) + 1
 					      : sizeof(xcols));
@@ -333,9 +363,13 @@ static uint8_t lookup(__xdata uint16_t resume)
 			column = group == 1   ? syscols[c]
 				 : group == 2 ? (c ? ifcols[c - 1] : 0)
 					      : xcols[c];
+			if (group == g0 && c < c0) {
+				s += (group == 1 || !column) ? 1 : 9;
+				continue;
+			}
 			for (index = 1; index <= (group == 1 || !column ? 1 : 9); ++index) {
 				++s;
-				if (s < resume)
+				if (group == g0 && c == c0 && index < i0)
 					continue;
 				if (group != 1 && column && chip_port(index) == 255)
 					continue;
@@ -483,11 +517,19 @@ static bool value(void)
 	}
 	if (group == 31 && col == 20) {
 		/* Learned unicast MAC list on this port: raw 6 bytes per MAC
-		 * (carbon topology per-port device grouping). No locals: the
-		 * result blob is a module static in snmp_hw.c (IRAM is full). */
+		 * (carbon topology per-port device grouping). Under the bucket
+		 * cache one table traversal serves every port in the request;
+		 * the agent drops the cache once the reply is built. */
+#if SNMP_PER_PORT_MAC_CACHE
+		if (!snmp_hw_all_macs())
+			return false;
+		bytes(ASN_OCTET_STRING, &snmp_mac_buckets[port][0][0],
+		      snmp_mac_bucket_count[port] * 6);
+#else
 		if (!snmp_hw_port_macs(port))
 			return false;
 		bytes(ASN_OCTET_STRING, snmp_mac_blob, snmp_mac_blob_len);
+#endif
 		return true;
 	}
 	if (group == 2 && col == 7) {
@@ -706,6 +748,10 @@ uint16_t snmp_process(__xdata const uint8_t *__xdata input, __xdata uint16_t len
 			return 0;
 	}
 	request = input;
+#if SNMP_PER_PORT_MAC_CACHE
+	/* The per-port MAC buckets are valid for this request only. */
+	snmp_hw_macs_invalidate();
+#endif
 	if (!parse(length))
 		return 0;
 	pos = SNMP_MAX_MESSAGE;

@@ -45,7 +45,8 @@ TESTS = $(BUILDDIR)/test_cmd_editor \
         $(BUILDDIR)/test_gpio_exp \
         $(BUILDDIR)/test_serdes_se106 \
         $(BUILDDIR)/test_serdes_dx1006n \
-        $(BUILDDIR)/test_uip_split
+        $(BUILDDIR)/test_uip_split \
+        $(BUILDDIR)/test_snmp
 
 # The table tests link the register mock and one environment file; stub/
 # stands in for the two headers a firmware build generates.
@@ -117,6 +118,12 @@ $(BUILDDIR)/test_serdes_se106 $(BUILDDIR)/test_serdes_dx1006n: test_serdes.c hw_
 
 $(BUILDDIR)/test_uip_split: test_uip_split.c $(SRCROOT)/uip/uip-split.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+
+# snmp.c is compiled UNMODIFIED; snmp_hw_* is mocked by the test.
+$(BUILDDIR)/test_snmp: CFLAGS += -ffunction-sections -fdata-sections
+$(BUILDDIR)/test_snmp: LDFLAGS += -Wl,--gc-sections
+$(BUILDDIR)/test_snmp: test_snmp.c support.c env_tables.c $(SRCROOT)/snmp.c | $(BUILDDIR)
+	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
 
 # httpd/httpd.c and uip/uip.c are compiled UNMODIFIED from the firmware tree;
 # this test carries the environment below them itself.

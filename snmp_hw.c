@@ -42,6 +42,43 @@ bool snmp_hw_port_macs(uint8_t port) __banked
 	return true;
 }
 
+#if SNMP_PER_PORT_MAC_CACHE
+__xdata uint8_t snmp_mac_buckets[SNMP_MAC_BUCKETS][SNMP_PORT_MAC_MAX][6];
+__xdata uint8_t snmp_mac_bucket_count[SNMP_MAC_BUCKETS];
+static __xdata uint8_t mac_cache_valid;
+
+void snmp_hw_macs_invalidate(void) __banked
+{
+	mac_cache_valid = 0;
+}
+
+/* One whole-table traversal fills a bucket per chip port. The SNMP agent
+ * invalidates the cache at the start of every request, so a GETBULK covering
+ * all ports costs a single scan rather than one per port. */
+bool snmp_hw_all_macs(void) __banked
+{
+	__xdata uint8_t mac[6], port, i, n;
+
+	if (mac_cache_valid)
+		return true;
+	for (i = 0; i < SNMP_MAC_BUCKETS; i++)
+		snmp_mac_bucket_count[i] = 0;
+	port_l2_mac_walk_begin();
+	while (port_l2_mac_walk_next(mac, &port)) {
+		if (port >= SNMP_MAC_BUCKETS)
+			continue;
+		n = snmp_mac_bucket_count[port];
+		if (n >= SNMP_PORT_MAC_MAX)
+			continue;
+		for (i = 0; i < 6; i++)
+			snmp_mac_buckets[port][n][i] = mac[i];
+		snmp_mac_bucket_count[port] = n + 1;
+	}
+	mac_cache_valid = 1;
+	return true;
+}
+#endif
+
 /* The host edge models SFR command completion, including a stuck engine. */
 #ifdef RTLP_HOST_TEST
 extern void snmp_hw_command(uint16_t reg, uint8_t command);
@@ -84,6 +121,19 @@ static bool user_port(uint8_t port)
 	/* The profile range already excludes the CPU. */
 	return MACHINE_PORT_VALID(port);
 #endif
+}
+
+/* A copper port may sit behind an external PHY whose MDIO address differs from
+ * the logical port; boot.c programs that address from the machine table. */
+static uint8_t smi_addr(uint8_t port)
+{
+	uint8_t i;
+
+	for (i = 0; i < 2; i++)
+		if (port == (i ? MAC_SDS1 : MAC_SDS0) &&
+		    machine.sds_settings[i].usage == SDS_EPHY)
+			return machine.sds_settings[i].sds_settings_t.ephy.phy_addr;
+	return port;
 }
 
 /* A statistics request may start only when no command is in flight and, after
@@ -179,7 +229,7 @@ bool snmp_hw_admin(uint8_t port, __xdata uint8_t *__xdata state) __banked
 	if (!stat_ready())
 		return false;
 	SFR_SMI_REG_U16 = 0xa610;
-	SFR_SMI_PHY = port;
+	SFR_SMI_PHY = smi_addr(port);
 	SFR_SMI_DEV = (uint8_t)((31U << 3) | 2U);
 	if (!access(0xa610, SFR_EXEC_READ_SMI))
 		return false;

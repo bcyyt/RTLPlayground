@@ -683,6 +683,61 @@ bool port_l2_mac_next(uint8_t port, __xdata uint8_t *mac) __banked
 	return false;
 }
 
+/* Whole-table walk for the SNMP per-port MAC column. One traversal reports
+ * every learned unicast entry with its chip port, so a GETBULK covering all
+ * nine ports costs one table scan instead of one per port. */
+void port_l2_mac_walk_begin(void) __banked
+{
+	l2_walk_cursor = 0;
+}
+
+bool port_l2_mac_walk_next(__xdata uint8_t *mac, __xdata uint8_t *port) __banked
+{
+	__xdata uint16_t start = l2_walk_cursor, entry;
+	uint8_t entry_port;
+	uint8_t mac0, mac1;
+
+	if (!mab_table_ready())
+		return false;
+	while (start < 0x1000) {
+		reg_read_m(RTL837x_TBL_DATA_0);
+		REG_WRITE(RTL837x_TBL_DATA_0, sfr_data[0], sfr_data[1] & 0xfc,
+			  sfr_data[2] | (TBL_LUTREAD_NEXT_L2UC << 6), sfr_data[3]);
+		REG_WRITE(RTL837X_TBL_CTRL, start >> 8, start, TBL_L2_UNICAST, TBL_EXECUTE);
+		if (!mab_table_ready())
+			return false;
+		reg_read_m(RTL837x_TBL_DATA_0);
+		entry = (((uint16_t)sfr_data[2] & 0x0f) << 8) | sfr_data[3];
+		if (entry < start) {
+			l2_walk_cursor = 0x1000;
+			return false;
+		}
+		reg_read_m(RTL837x_L2_DATA_OUT_B);
+		if (sfr_data[0] & 0x20) {
+			entry_port = (sfr_data[0] >> 6) & 0x3;
+			mac0 = sfr_data[2];
+			mac1 = sfr_data[3];
+			reg_read_m(RTL837x_L2_DATA_OUT_C);
+			entry_port |= (sfr_data[3] & 0x3) << 2;
+			if (!(sfr_data[1] & 0x1) && !(mac0 & 0x1)) {
+				mac[0] = mac0;
+				mac[1] = mac1;
+				reg_read_m(RTL837x_L2_DATA_OUT_A);
+				mac[2] = sfr_data[0];
+				mac[3] = sfr_data[1];
+				mac[4] = sfr_data[2];
+				mac[5] = sfr_data[3];
+				*port = entry_port;
+				l2_walk_cursor = entry + 1;
+				return true;
+			}
+		}
+		start = entry + 1;
+	}
+	l2_walk_cursor = 0x1000;
+	return false;
+}
+
 /*
  * Static L2 multicast entry for the link-local group 01:80:C2:00:00:<mac_last>
  * in VLAN `vid`, with member portmask `pmask` (bit 9 = CPU port).
