@@ -13,32 +13,79 @@ extern __code const struct machine machine;
  * Cleared only after the SFR engine and STAT_GET are observed idle. */
 static __xdata uint8_t fault;
 
+/* Snapshot of the whole L2 table, refreshed at most every 64 ticks (2 s of
+ * 31.25 ms): one scan serves every port column of a walk, so the nine
+ * GETNEXT rows of a topology-page walk cost one scan instead of nine.
+ * Every state word is a module static in XDATA, because internal RAM on the
+ * RTL8372 health target is exhausted at link time. */
+#define SNMP_PORTS 9
+#define L2_SNAP_STRIDE (6 * SNMP_PORT_MAC_MAX)
+__xdata uint8_t l2_snap[L2_SNAP_STRIDE * SNMP_PORTS];
+__xdata uint8_t l2_snap_len[SNMP_PORTS];
+/* Running fill cursor per port; the serve pass walks it back by the run
+ * length. Pointers instead of offsets: SDCC keeps them in the pointer
+ * registers, while a 16-bit offset base spilled ten bytes into OSEG and made
+ * the RTL8372 health target fail to link. */
+__xdata uint8_t *l2_snap_ptr[SNMP_PORTS];
+__xdata uint8_t *l2_snap_p;
+__xdata uint8_t *l2_snap_q;
+__xdata uint8_t l2_snap_i;
+__xdata uint8_t l2_snap_tick;
+__xdata uint8_t l2_snap_ok;
+
+extern volatile __xdata uint32_t ticks;
+
 void snmp_hw_init(void) __banked
 {
-	/* Establish the recovery state explicitly, independent of the CRT. */
-	fault = 0;
+        /* Establish the recovery state explicitly, independent of the CRT. */
+        fault = 0;
+        l2_snap_ok = 0;
 }
 
 /* Learned unicast MAC list on `port` into the module blob; raw 6 bytes per
- * MAC, snmp_mac_blob_len = 6 * MACs. Walks the full L2 table per call. */
+ * MAC, snmp_mac_blob_len = 6 * MACs. One whole-table scan per ~2 s. */
 __xdata uint8_t snmp_mac_blob[6 * SNMP_PORT_MAC_MAX];
 __xdata uint8_t snmp_mac_blob_len;
 
 bool snmp_hw_port_macs(uint8_t port) __banked
 {
-	__xdata uint8_t n = 0, m[6], i;
-
 	snmp_mac_blob_len = 0;
-	if (!port_l2_mac_on_port(port, m))
+	if (port >= SNMP_PORTS)
 		return true;
-	do {
-		for (i = 0; i < 6; ++i)
-			snmp_mac_blob[6 * n + i] = m[i];
-		++n;
-		if (n >= SNMP_PORT_MAC_MAX)
-			break;
-	} while (port_l2_mac_next(port, m));
-	snmp_mac_blob_len = 6 * n;
+	if (!l2_snap_ok || (uint8_t)((uint8_t)ticks - l2_snap_tick) > 63) {
+		l2_snap_p = l2_snap;
+		for (l2_snap_i = 0; l2_snap_i < SNMP_PORTS; ++l2_snap_i) {
+			l2_snap_len[l2_snap_i] = 0;
+			l2_snap_ptr[l2_snap_i] = l2_snap_p;
+			l2_snap_p += L2_SNAP_STRIDE;
+		}
+		port_l2_mac_walk_begin();
+		while (port_l2_mac_walk_next()) {
+			if (l2_walk_port >= SNMP_PORTS ||
+			    l2_snap_len[l2_walk_port] >= L2_SNAP_STRIDE)
+				continue;
+			l2_snap_p = l2_snap_ptr[l2_walk_port];
+			l2_snap_p[0] = l2_walk_mac[0];
+			l2_snap_p[1] = l2_walk_mac[1];
+			l2_snap_p[2] = l2_walk_mac[2];
+			l2_snap_p[3] = l2_walk_mac[3];
+			l2_snap_p[4] = l2_walk_mac[4];
+			l2_snap_p[5] = l2_walk_mac[5];
+			l2_snap_ptr[l2_walk_port] = l2_snap_p + 6;
+			l2_snap_len[l2_walk_port] += 6;
+		}
+		l2_snap_ok = 1;
+		l2_snap_tick = (uint8_t)ticks;
+	}
+	l2_snap_p = snmp_mac_blob;
+	l2_snap_q = l2_snap_ptr[port] - l2_snap_len[port];
+	l2_snap_i = l2_snap_len[port];
+	while (l2_snap_i--) {
+		*l2_snap_p = *l2_snap_q;
+		++l2_snap_p;
+		++l2_snap_q;
+	}
+	snmp_mac_blob_len = l2_snap_len[port];
 	return true;
 }
 
@@ -48,41 +95,41 @@ extern void snmp_hw_command(uint16_t reg, uint8_t command);
 #endif
 static bool access(uint16_t reg, uint8_t command) __reentrant
 {
-	/* An external MDIO transaction takes longer than an ASIC register access. */
-	uint16_t budget = command == SFR_EXEC_READ_SMI ? 4096 : 64;
-	/* Never replace a command still in flight. */
-	if (fault || SFR_EXEC_STATUS)
-		return false;
-	SFR_REG_ADDR_U16 = reg;
-	SFR_EXEC_GO = command;
+        /* An external MDIO transaction takes longer than an ASIC register access. */
+        uint16_t budget = command == SFR_EXEC_READ_SMI ? 4096 : 64;
+        /* Never replace a command still in flight. */
+        if (fault || SFR_EXEC_STATUS)
+                return false;
+        SFR_REG_ADDR_U16 = reg;
+        SFR_EXEC_GO = command;
 #ifdef RTLP_HOST_TEST
-	snmp_hw_command(reg, command);
+        snmp_hw_command(reg, command);
 #endif
-	do {
-		if (!SFR_EXEC_STATUS)
-			return true;
-	} while (--budget);
-	return false;
+        do {
+                if (!SFR_EXEC_STATUS)
+                        return true;
+        } while (--budget);
+        return false;
 }
 
 static void copy_word(__xdata uint8_t *__xdata value)
 {
-	value[0] = SFR_DATA_24;
-	value[1] = SFR_DATA_16;
-	value[2] = SFR_DATA_8;
-	value[3] = SFR_DATA_0;
+        value[0] = SFR_DATA_24;
+        value[1] = SFR_DATA_16;
+        value[2] = SFR_DATA_8;
+        value[3] = SFR_DATA_0;
 }
 
 static bool user_port(uint8_t port)
 {
 #if MACHINE_MIN_PORT >= CPU_LOGICAL_PORT
-	return false;
+        return false;
 #elif MACHINE_MAX_PORT >= CPU_LOGICAL_PORT
-	/* Clip an unusual profile reaching the CPU without redundant comparisons. */
-	return (uint8_t)(port - MACHINE_MIN_PORT) < CPU_LOGICAL_PORT - MACHINE_MIN_PORT;
+        /* Clip an unusual profile reaching the CPU without redundant comparisons. */
+        return (uint8_t)(port - MACHINE_MIN_PORT) < CPU_LOGICAL_PORT - MACHINE_MIN_PORT;
 #else
-	/* The profile range already excludes the CPU. */
-	return MACHINE_PORT_VALID(port);
+        /* The profile range already excludes the CPU. */
+        return MACHINE_PORT_VALID(port);
 #endif
 }
 
@@ -90,166 +137,166 @@ static bool user_port(uint8_t port)
  * a timeout, STAT_GET proves its selector finished. Read-only probe, no reset. */
 static bool stat_ready(void)
 {
-	if (SFR_EXEC_STATUS) {
-		fault = 1;
-		return false;
-	}
-	if (fault) {
-		fault = 0;
-		/* STAT_GET bit 0 is the selector's busy bit. */
-		fault = !access(RTL837X_STAT_GET, SFR_EXEC_READ_REG) || (SFR_DATA_0 & 1);
-	}
-	return !fault;
+        if (SFR_EXEC_STATUS) {
+                fault = 1;
+                return false;
+        }
+        if (fault) {
+                fault = 0;
+                /* STAT_GET bit 0 is the selector's busy bit. */
+                fault = !access(RTL837X_STAT_GET, SFR_EXEC_READ_REG) || (SFR_DATA_0 & 1);
+        }
+        return !fault;
 }
 
 /* Fill tmp[4..7] (and tmp[0..3] when both halves are read) from one snapshot. */
 static bool stat_words(uint8_t port, __xdata uint8_t selector, __xdata bool high,
-		       __xdata bool low, __xdata uint8_t *__xdata tmp)
+                       __xdata bool low, __xdata uint8_t *__xdata tmp)
 {
-	uint8_t budget = 32;
-	SFR_DATA_24 = 0;
-	SFR_DATA_16 = 0;
-	SFR_DATA_8 = selector >> 3;
-	SFR_DATA_0 = (selector << 5) | (port << 1) | 1;
-	if (!access(RTL837X_STAT_GET, SFR_EXEC_WRITE_REG))
-		return false;
-	do {
-		if (!access(RTL837X_STAT_GET, SFR_EXEC_READ_REG))
-			return false;
-		if (!(SFR_DATA_0 & 1)) {
-			if (high) {
-				if (!access(RTL837X_STAT_V_HIGH, SFR_EXEC_READ_REG))
-					return false;
-				copy_word(low ? tmp : tmp + 4);
-			}
-			if (low) {
-				if (!access(RTL837X_STAT_V_LOW, SFR_EXEC_READ_REG))
-					return false;
-				copy_word(tmp + 4);
-			}
-			return true;
-		}
-	} while (--budget);
-	return false;
+        uint8_t budget = 32;
+        SFR_DATA_24 = 0;
+        SFR_DATA_16 = 0;
+        SFR_DATA_8 = selector >> 3;
+        SFR_DATA_0 = (selector << 5) | (port << 1) | 1;
+        if (!access(RTL837X_STAT_GET, SFR_EXEC_WRITE_REG))
+                return false;
+        do {
+                if (!access(RTL837X_STAT_GET, SFR_EXEC_READ_REG))
+                        return false;
+                if (!(SFR_DATA_0 & 1)) {
+                        if (high) {
+                                if (!access(RTL837X_STAT_V_HIGH, SFR_EXEC_READ_REG))
+                                        return false;
+                                copy_word(low ? tmp : tmp + 4);
+                        }
+                        if (low) {
+                                if (!access(RTL837X_STAT_V_LOW, SFR_EXEC_READ_REG))
+                                        return false;
+                                copy_word(tmp + 4);
+                        }
+                        return true;
+                }
+        } while (--budget);
+        return false;
 }
 
 /* The caller's counter changes only after the whole snapshot was read. */
 static bool stat_get(uint8_t port, __xdata uint8_t selector, __xdata bool high,
-		     __xdata bool low, __xdata struct snmp_counter *__xdata value)
+                     __xdata bool low, __xdata struct snmp_counter *__xdata value)
 {
-	__xdata uint8_t tmp[8];
-	uint8_t i;
-	if (!user_port(port) || !stat_ready())
-		return false;
-	for (i = 0; i < 4; i++)
-		tmp[i] = 0;
-	if (!stat_words(port, selector, high, low, tmp)) {
-		fault = 1;
-		return false;
-	}
-	for (i = 0; i < 8; i++)
-		value->bytes[i] = tmp[i];
-	return true;
+        __xdata uint8_t tmp[8];
+        uint8_t i;
+        if (!user_port(port) || !stat_ready())
+                return false;
+        for (i = 0; i < 4; i++)
+                tmp[i] = 0;
+        if (!stat_words(port, selector, high, low, tmp)) {
+                fault = 1;
+                return false;
+        }
+        for (i = 0; i < 8; i++)
+                value->bytes[i] = tmp[i];
+        return true;
 }
 
 bool snmp_hw_counter(uint8_t port, __xdata uint8_t selector,
-		     __xdata struct snmp_counter *__xdata value) __banked
+                     __xdata struct snmp_counter *__xdata value) __banked
 {
-	/* Only the eight native 64-bit interface counters are defined here. */
-	return selector <= 7 && stat_get(port, selector, true, true, value);
+        /* Only the eight native 64-bit interface counters are defined here. */
+        return selector <= 7 && stat_get(port, selector, true, true, value);
 }
 
 bool snmp_hw_counter32(uint8_t port, __xdata uint8_t selector, __xdata bool high,
-		       __xdata struct snmp_counter *__xdata value) __banked
+                       __xdata struct snmp_counter *__xdata value) __banked
 {
-	/* Selector 48 is the RX/TX error pair; a 32-bit word is zero-extended. */
-	return selector == 48 && stat_get(port, selector, high, !high, value);
+        /* Selector 48 is the RX/TX error pair; a 32-bit word is zero-extended. */
+        return selector == 48 && stat_get(port, selector, high, !high, value);
 }
 
 /* Copper admin state is PHY MMD31.a610 bit 11 (power down); SFP has no switch. */
 bool snmp_hw_admin(uint8_t port, __xdata uint8_t *__xdata state) __banked
 {
-	if (!user_port(port))
-		return false;
-	if (port_to_sds_usage(port) == SDS_SFP) {
-		*state = 1;
-		return true;
-	}
-	/* SMI setup overwrites SFR data, so check idle before touching anything. */
-	if (!stat_ready())
-		return false;
-	SFR_SMI_REG_U16 = 0xa610;
-	SFR_SMI_PHY = port;
-	SFR_SMI_DEV = (uint8_t)((31U << 3) | 2U);
-	if (!access(0xa610, SFR_EXEC_READ_SMI))
-		return false;
-	*state = (SFR_DATA_8 & 0x08) ? 2 : 1;
-	return true;
+        if (!user_port(port))
+                return false;
+        if (port_to_sds_usage(port) == SDS_SFP) {
+                *state = 1;
+                return true;
+        }
+        /* SMI setup overwrites SFR data, so check idle before touching anything. */
+        if (!stat_ready())
+                return false;
+        SFR_SMI_REG_U16 = 0xa610;
+        SFR_SMI_PHY = port;
+        SFR_SMI_DEV = (uint8_t)((31U << 3) | 2U);
+        if (!access(0xa610, SFR_EXEC_READ_SMI))
+                return false;
+        *state = (SFR_DATA_8 & 0x08) ? 2 : 1;
+        return true;
 }
 
 static bool read_links(uint8_t port)
 {
-	return user_port(port) && stat_ready() &&
-	       access(RTL837X_REG_LINKS_STS, SFR_EXEC_READ_REG);
+        return user_port(port) && stat_ready() &&
+               access(RTL837X_REG_LINKS_STS, SFR_EXEC_READ_REG);
 }
 
 bool snmp_hw_link(uint8_t port, __xdata uint32_t *__xdata value) __banked
 {
-	if (!read_links(port))
-		return false;
-	/* A5 contains MAC0..7 and A6 contains MAC8. */
-	*value = SFR_DATA_16 | ((uint16_t)SFR_DATA_8 << 8);
-	return true;
+        if (!read_links(port))
+                return false;
+        /* A5 contains MAC0..7 and A6 contains MAC8. */
+        *value = SFR_DATA_16 | ((uint16_t)SFR_DATA_8 << 8);
+        return true;
 }
 
 /* Return zero when no negotiated speed is available. */
 bool snmp_hw_speed(__xdata uint8_t port, __xdata uint16_t *__xdata mbps) __banked
 {
-	__xdata uint8_t code;
-	if (!read_links(port))
-		return false;
-	*mbps = 0;
-	code = port < 8 ? SFR_DATA_16 : SFR_DATA_8;
-	if (!(code & (1u << (port & 7))))
-		return true;
-	if (!access(port < 8 ? RTL837X_REG_LINKS : RTL837X_REG_LINKS_89, SFR_EXEC_READ_REG))
-		return false;
-	switch ((port & 7) >> 1) {
-	case 0:
-		code = SFR_DATA_0;
-		break;
-	case 1:
-		code = SFR_DATA_8;
-		break;
-	case 2:
-		code = SFR_DATA_16;
-		break;
-	default:
-		code = SFR_DATA_24;
-		break;
-	}
-	code = (port & 1) ? code >> 4 : code & 15;
-	switch (code) {
-	case 0:
-		*mbps = 10;
-		break;
-	case 1:
-		*mbps = 100;
-		break;
-	case 2:
-		*mbps = 1000;
-		break;
-	case 4:
-		*mbps = 10000;
-		break;
-	case 5:
-		*mbps = 2500;
-		break;
-	case 6:
-		*mbps = 5000;
-		break;
-	default:
-		break;
-	}
-	return true;
+        __xdata uint8_t code;
+        if (!read_links(port))
+                return false;
+        *mbps = 0;
+        code = port < 8 ? SFR_DATA_16 : SFR_DATA_8;
+        if (!(code & (1u << (port & 7))))
+                return true;
+        if (!access(port < 8 ? RTL837X_REG_LINKS : RTL837X_REG_LINKS_89, SFR_EXEC_READ_REG))
+                return false;
+        switch ((port & 7) >> 1) {
+        case 0:
+                code = SFR_DATA_0;
+                break;
+        case 1:
+                code = SFR_DATA_8;
+                break;
+        case 2:
+                code = SFR_DATA_16;
+                break;
+        default:
+                code = SFR_DATA_24;
+                break;
+        }
+        code = (port & 1) ? code >> 4 : code & 15;
+        switch (code) {
+        case 0:
+                *mbps = 10;
+                break;
+        case 1:
+                *mbps = 100;
+                break;
+        case 2:
+                *mbps = 1000;
+                break;
+        case 4:
+                *mbps = 10000;
+                break;
+        case 5:
+                *mbps = 2500;
+                break;
+        case 6:
+                *mbps = 5000;
+                break;
+        default:
+                break;
+        }
+        return true;
 }
