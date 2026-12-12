@@ -17,6 +17,11 @@ validate() {
     build_image MACHINE="$reference" BUILDDIR=output/ci-health HEALTH=1
     build_image MACHINE="$reference" BUILDDIR=output/ci-debug DEBUG=1
 
+    # TEMP DIAGNOSTIC: internal RAM layout of the reference machine.
+    build_image MACHINE="$reference" BUILDDIR=output/ci-diag DEBUG=1 \
+        EXTRA_LDFLAGS=-Wl-m || true
+    find output/ci-diag -name '*.map' -print -exec sed -n '1,300p' {} \; 2>/dev/null | head -320
+
     # The release matrix builds every normal image for the default branch.
     if [[ -n $baseline ]]; then
         build_image MACHINE=KEEPLINK_KP_9000_9XHML_X_V3_1

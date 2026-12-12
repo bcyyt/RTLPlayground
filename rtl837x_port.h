@@ -4,23 +4,23 @@
 #include "stdint.h"
 #include "rtl837x_regs.h"
 
-#define STAT_COUNTER_TX_PKTS    46
-#define STAT_COUNTER_RX_PKTS    47
-#define STAT_COUNTER_ERR_PKTS   48
+#define STAT_COUNTER_TX_PKTS	46
+#define STAT_COUNTER_RX_PKTS	47
+#define STAT_COUNTER_ERR_PKTS	48
 
 #define STAT_GET(cnt, port) do { \
-        REG_WRITE(RTL837X_STAT_GET, 0x00, 0x00, cnt >> 3, (cnt << 5) | (port << 1) | 1); \
-        do { \
-                reg_read_m(RTL837X_STAT_GET); \
-        } while (sfr_data[3] & 0x1); \
-        } while (0)
+	REG_WRITE(RTL837X_STAT_GET, 0x00, 0x00, cnt >> 3, (cnt << 5) | (port << 1) | 1); \
+	do { \
+		reg_read_m(RTL837X_STAT_GET); \
+	} while (sfr_data[3] & 0x1); \
+	} while (0)
 
 // Possible values for ingress filter type
 typedef enum {
-        VLAN_ALL = INGR_ALLOW_ALL,
-        VLAN_TAGGED = INGR_ALLOW_TAGGED,
-        VLAN_UNTAGGED = INGR_ALLOW_UNTAGGED,
-        VLAN_INVALID = 3
+	VLAN_ALL = INGR_ALLOW_ALL,
+	VLAN_TAGGED = INGR_ALLOW_TAGGED,
+	VLAN_UNTAGGED = INGR_ALLOW_UNTAGGED,
+	VLAN_INVALID = 3
 } vlan_ingress_mode_e;
 
 // Since we lack a way to force enum to be 1 byte,
@@ -29,20 +29,20 @@ typedef enum {
 typedef uint8_t vlan_ingress_mode_t;
 
 struct vlan_settings {
-        uint16_t vlan;
-        uint16_t members;
-        uint16_t tagged;
+	uint16_t vlan;
+	uint16_t members;
+	uint16_t tagged;
 };
 
 /* 
  * Port EEE settings
  */
-#define EEE_100         0x01
-#define EEE_1000        0x04
-#define EEE_2G5         0x10
-#define EEE_5G          0x20
-#define EEE_10G         0x40
-#define EEE_NORESET     0x80
+#define EEE_100 	0x01
+#define EEE_1000	0x04
+#define EEE_2G5		0x10
+#define EEE_5G		0x20
+#define EEE_10G		0x40
+#define EEE_NORESET	0x80
 
 extern __xdata struct vlan_settings vlan_settings;
 
@@ -54,15 +54,6 @@ bool port_l2_mac_on_port(uint8_t port, __xdata uint8_t *mac) __banked;
  * walk cursor is module-static. No parameter or frame growth vs. the
  * original signature (IRAM on this target is exhausted at link time). */
 bool port_l2_mac_next(uint8_t port, __xdata uint8_t *mac) __banked;
-/* Whole-table walk for the SNMP per-port MAC column: one traversal reports
- * every learned unicast entry with its chip port, into l2_walk_mac/l2_walk_port.
- * No parameters and no internal-RAM frame: every state word is a module
- * static in XDATA, because internal RAM on the RTL8372 health target is
- * exhausted at link time. Same cursor as port_l2_mac_next. */
-void port_l2_mac_walk_begin(void) __banked;
-bool port_l2_mac_walk_next(void) __banked;
-extern __xdata uint8_t l2_walk_mac[6];
-extern __xdata uint8_t l2_walk_port;
 void port_stats_print(void) __banked;
 void port_media_show(uint8_t port) __banked;
 int8_t vlan_get(uint16_t vlan) __banked;
