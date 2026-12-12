@@ -125,16 +125,9 @@ static bool user_port(uint8_t port)
 }
 
 /* A copper port may sit behind an external PHY whose MDIO address differs from
- * the logical port; boot.c programs that address from the machine table. No
- * locals: internal RAM here is at its limit. */
-static uint8_t smi_addr(uint8_t port)
-{
-	if (port == MAC_SDS0 && machine.sds_settings[0].usage == SDS_EPHY)
-		return machine.sds_settings[0].sds_settings_t.ephy.phy_addr;
-	if (port == MAC_SDS1 && machine.sds_settings[1].usage == SDS_EPHY)
-		return machine.sds_settings[1].sds_settings_t.ephy.phy_addr;
-	return port;
-}
+ * the logical port; boot.c programs that address from the machine table. The
+ * selection is inlined at its only call site: a helper would add a stack frame
+ * to internal RAM, which is at its limit. */
 
 /* A statistics request may start only when no command is in flight and, after
  * a timeout, STAT_GET proves its selector finished. Read-only probe, no reset. */
@@ -229,7 +222,11 @@ bool snmp_hw_admin(uint8_t port, __xdata uint8_t *__xdata state) __banked
 	if (!stat_ready())
 		return false;
 	SFR_SMI_REG_U16 = 0xa610;
-	SFR_SMI_PHY = smi_addr(port);
+	SFR_SMI_PHY = port == MAC_SDS0 && machine.sds_settings[0].usage == SDS_EPHY
+			  ? machine.sds_settings[0].sds_settings_t.ephy.phy_addr
+			  : port == MAC_SDS1 && machine.sds_settings[1].usage == SDS_EPHY
+				? machine.sds_settings[1].sds_settings_t.ephy.phy_addr
+				: port;
 	SFR_SMI_DEV = (uint8_t)((31U << 3) | 2U);
 	if (!access(0xa610, SFR_EXEC_READ_SMI))
 		return false;
