@@ -80,7 +80,8 @@ jobs:
     steps:
       - uses: actions/checkout@main
         with:
-          persist-credentials: false
+          # plan_release pushes the reserved tag, so the checkout must keep the
+          # job token; the sparse tree only trims the doc/ payload.
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
