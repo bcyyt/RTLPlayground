@@ -179,15 +179,7 @@ bool snmp_hw_admin(uint8_t port, __xdata uint8_t *__xdata state) __banked
 	if (!stat_ready())
 		return false;
 	SFR_SMI_REG_U16 = 0xa610;
-	/* An external PHY may answer on a different MDIO address than its logical
-	 * port; boot.c programs that address from the machine table. Written as
-	 * plain branches: a temporary here does not fit in internal RAM. */
-	if (port == MAC_SDS0 && machine.sds_settings[0].usage == SDS_EPHY)
-		SFR_SMI_PHY = machine.sds_settings[0].sds_settings_t.ephy.phy_addr;
-	else if (port == MAC_SDS1 && machine.sds_settings[1].usage == SDS_EPHY)
-		SFR_SMI_PHY = machine.sds_settings[1].sds_settings_t.ephy.phy_addr;
-	else
-		SFR_SMI_PHY = port;
+	SFR_SMI_PHY = port;
 	SFR_SMI_DEV = (uint8_t)((31U << 3) | 2U);
 	if (!access(0xa610, SFR_EXEC_READ_SMI))
 		return false;
