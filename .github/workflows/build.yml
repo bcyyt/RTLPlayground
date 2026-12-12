@@ -39,12 +39,22 @@ jobs:
         with:
           path: source
           persist-credentials: false
+          # doc/ carries 160 MB of board documents and images the build never
+          # reads; sparse-checkout keeps every job's clone at a few MB.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/doc/
       - uses: actions/checkout@main
         if: github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
         with:
           path: baseline
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/doc/
       - uses: actions/cache@main
         with:
           path: source/toolchain
@@ -69,6 +79,12 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
     steps:
       - uses: actions/checkout@main
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/doc/
       - name: Reserve the release version and assign build batches
         id: plan
         run: bash tools/ci-firmware.sh plan
@@ -84,6 +100,10 @@ jobs:
       - uses: actions/checkout@main
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/doc/
       - uses: actions/cache/restore@main
         with:
           path: toolchain
@@ -111,6 +131,10 @@ jobs:
       - uses: actions/checkout@main
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/doc/
       - uses: actions/download-artifact@main
         with:
           pattern: firmware-${{ needs.prepare.outputs.version }}-*
