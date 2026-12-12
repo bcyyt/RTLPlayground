@@ -54,25 +54,26 @@ void snmp_hw_macs_invalidate(void) __banked
 
 /* One whole-table traversal fills a bucket per chip port. The SNMP agent
  * invalidates the cache at the start of every request, so a GETBULK covering
- * all ports costs a single scan rather than one per port. */
+ * all ports costs a single scan rather than one per port. State is module
+ * static XDATA: internal RAM (OSEG) on this target is at its limit. */
+static __xdata uint8_t walk_mac[6], walk_port, walk_i, walk_n;
+
 bool snmp_hw_all_macs(void) __banked
 {
-	__xdata uint8_t mac[6], port, i, n;
-
 	if (mac_cache_valid)
 		return true;
-	for (i = 0; i < SNMP_MAC_BUCKETS; i++)
-		snmp_mac_bucket_count[i] = 0;
+	for (walk_i = 0; walk_i < SNMP_MAC_BUCKETS; walk_i++)
+		snmp_mac_bucket_count[walk_i] = 0;
 	port_l2_mac_walk_begin();
-	while (port_l2_mac_walk_next(mac, &port)) {
-		if (port >= SNMP_MAC_BUCKETS)
+	while (port_l2_mac_walk_next(walk_mac, &walk_port)) {
+		if (walk_port >= SNMP_MAC_BUCKETS)
 			continue;
-		n = snmp_mac_bucket_count[port];
-		if (n >= SNMP_PORT_MAC_MAX)
+		walk_n = snmp_mac_bucket_count[walk_port];
+		if (walk_n >= SNMP_PORT_MAC_MAX)
 			continue;
-		for (i = 0; i < 6; i++)
-			snmp_mac_buckets[port][n][i] = mac[i];
-		snmp_mac_bucket_count[port] = n + 1;
+		for (walk_i = 0; walk_i < 6; walk_i++)
+			snmp_mac_buckets[walk_port][walk_n][walk_i] = walk_mac[walk_i];
+		snmp_mac_bucket_count[walk_port] = walk_n + 1;
 	}
 	mac_cache_valid = 1;
 	return true;
@@ -124,15 +125,14 @@ static bool user_port(uint8_t port)
 }
 
 /* A copper port may sit behind an external PHY whose MDIO address differs from
- * the logical port; boot.c programs that address from the machine table. */
+ * the logical port; boot.c programs that address from the machine table. No
+ * locals: internal RAM here is at its limit. */
 static uint8_t smi_addr(uint8_t port)
 {
-	uint8_t i;
-
-	for (i = 0; i < 2; i++)
-		if (port == (i ? MAC_SDS1 : MAC_SDS0) &&
-		    machine.sds_settings[i].usage == SDS_EPHY)
-			return machine.sds_settings[i].sds_settings_t.ephy.phy_addr;
+	if (port == MAC_SDS0 && machine.sds_settings[0].usage == SDS_EPHY)
+		return machine.sds_settings[0].sds_settings_t.ephy.phy_addr;
+	if (port == MAC_SDS1 && machine.sds_settings[1].usage == SDS_EPHY)
+		return machine.sds_settings[1].sds_settings_t.ephy.phy_addr;
 	return port;
 }
 
