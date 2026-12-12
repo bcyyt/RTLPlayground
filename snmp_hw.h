@@ -36,7 +36,7 @@ extern __xdata uint8_t snmp_mac_blob_len;
  * request. Costs 9 * 24 * 6 bytes of XDATA; build with
  * -DSNMP_PER_PORT_MAC_CACHE=0 to fall back to per-port scans. */
 #ifndef SNMP_PER_PORT_MAC_CACHE
-#define SNMP_PER_PORT_MAC_CACHE 1
+#define SNMP_PER_PORT_MAC_CACHE 0
 #endif
 #define SNMP_MAC_BUCKETS 9
 #if SNMP_PER_PORT_MAC_CACHE

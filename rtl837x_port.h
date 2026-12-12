@@ -54,11 +54,6 @@ bool port_l2_mac_on_port(uint8_t port, __xdata uint8_t *mac) __banked;
  * walk cursor is module-static. No parameter or frame growth vs. the
  * original signature (IRAM on this target is exhausted at link time). */
 bool port_l2_mac_next(uint8_t port, __xdata uint8_t *mac) __banked;
-/* Whole-table walk for the SNMP per-port MAC column: one traversal reports
- * every learned unicast entry with its chip port. Same walk cursor as
- * port_l2_mac_next; begin resets it. */
-void port_l2_mac_walk_begin(void) __banked;
-bool port_l2_mac_walk_next(__xdata uint8_t *mac, __xdata uint8_t *port) __banked;
 void port_stats_print(void) __banked;
 void port_media_show(uint8_t port) __banked;
 int8_t vlan_get(uint16_t vlan) __banked;
