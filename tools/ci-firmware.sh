@@ -25,6 +25,15 @@ validate() {
         (cd "$baseline" && build_image MACHINE="$reference")
         bash tools/bank_occupancy.sh "$reference" \
             "$baseline/output/$reference" "output/$reference" >> "$GITHUB_STEP_SUMMARY"
+
+        # Also report the switch target: its bank headroom and internal RAM
+        # decide which features can still fit, so keep the numbers visible
+        # while the branch is used for probing.
+        build_image MACHINE=IKUAI_IK_S3009MT
+        (cd "$baseline" && build_image MACHINE=IKUAI_IK_S3009MT)
+        bash tools/bank_occupancy.sh IKUAI_IK_S3009MT \
+            "$baseline/output/IKUAI_IK_S3009MT" "output/IKUAI_IK_S3009MT" \
+            2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
     fi
 }
 
