@@ -29,22 +29,6 @@ bool snmp_hw_port_macs(uint8_t port) __banked;
  * and the payload length. XDATA statics: zero IRAM footprint. */
 extern __xdata uint8_t snmp_mac_blob[6 * SNMP_PORT_MAC_MAX];
 extern __xdata uint8_t snmp_mac_blob_len;
-
-/* Per-request bucket cache: one whole-table traversal fills a list per chip
- * port, so a GETBULK covering every port costs a single ~100 ms scan instead
- * of one per port. The agent invalidates the cache at the start of each
- * request. Costs 9 * 24 * 6 bytes of XDATA; build with
- * -DSNMP_PER_PORT_MAC_CACHE=0 to fall back to per-port scans. */
-#ifndef SNMP_PER_PORT_MAC_CACHE
-#define SNMP_PER_PORT_MAC_CACHE 0
-#endif
-#define SNMP_MAC_BUCKETS 9
-#if SNMP_PER_PORT_MAC_CACHE
-extern __xdata uint8_t snmp_mac_buckets[SNMP_MAC_BUCKETS][SNMP_PORT_MAC_MAX][6];
-extern __xdata uint8_t snmp_mac_bucket_count[SNMP_MAC_BUCKETS];
-void snmp_hw_macs_invalidate(void) __banked;
-bool snmp_hw_all_macs(void) __banked;
-#endif
 /* A timed-out statistics request refuses further requests, without touching the
  * engine, until the SFR engine and STAT_GET are both observed idle; the next
  * counter request then recovers. A failed request never alters the caller's counter. */

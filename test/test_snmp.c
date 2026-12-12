@@ -101,35 +101,6 @@ bool snmp_hw_port_macs(uint8_t port)
 	return true;
 }
 
-#if SNMP_PER_PORT_MAC_CACHE
-uint8_t snmp_mac_buckets[SNMP_MAC_BUCKETS][SNMP_PORT_MAC_MAX][6];
-uint8_t snmp_mac_bucket_count[SNMP_MAC_BUCKETS];
-static bool cache_valid;
-static int all_macs_calls;
-
-void snmp_hw_macs_invalidate(void)
-{
-	cache_valid = 0;
-}
-
-bool snmp_hw_all_macs(void)
-{
-	uint8_t i, n;
-
-	if (cache_valid)
-		return true;
-	all_macs_calls++;
-	for (i = 0; i < SNMP_MAC_BUCKETS; i++) {
-		snmp_mac_bucket_count[i] = 0;
-		for (n = 0; n < mock_mac_count[i] && n < SNMP_PORT_MAC_MAX; n++) {
-			memcpy(snmp_mac_buckets[i][n], mock_macs[i][n], 6);
-			snmp_mac_bucket_count[i] = n + 1;
-		}
-	}
-	cache_valid = 1;
-	return true;
-}
-#endif
 
 /* ---- request builder (BER), one small helper per nesting level ---- */
 static uint8_t req[SNMP_MAX_MESSAGE];
@@ -457,31 +428,6 @@ int main(void)
 	n = ask(SNMP_PDU_GET, 0, 0, oid_portname1, sizeof(oid_portname1));
 	CHECK(n > 0, "ifName works on the same index");
 
-#if SNMP_PER_PORT_MAC_CACHE
-	/* One traversal serves every port of the request; a new request rescans. */
-	{
-		const uint8_t *oids[1] = { oid_macs1 };
-		uint16_t lens[1] = { sizeof(oid_macs1) };
-		int before;
-
-		mock_mac_count[1] = 1;
-		memcpy(mock_macs[1][0], mac_b, 6);
-		mock_mac_count[2] = 1;
-		memcpy(mock_macs[2][0], mac_a, 6);
-
-		before = all_macs_calls;
-		n = snmp_process(req, build(SNMP_PDU_GETBULK, 0, 2, oids, lens, 1), source);
-		CHECK(all_macs_calls == before + 1, "one table scan serves a two-port GETBULK");
-		CHECK(varbind_at(resp, n, 0, &vb) && vb.vallen == 6 && !memcmp(vb.val, mac_b, 6),
-		      "first row is the chip port 1 bucket");
-		CHECK(varbind_at(resp, n, 1, &vb) && vb.vallen == 6 && !memcmp(vb.val, mac_a, 6),
-		      "second row is the next port bucket");
-
-		before = all_macs_calls;
-		ask(SNMP_PDU_GET, 0, 0, oid_macs1, sizeof(oid_macs1));
-		CHECK(all_macs_calls == before + 1, "a new request refreshes the buckets");
-	}
-#endif
 
 	/* ---- GETNEXT ordering ---- */
 	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_sysdescr, sizeof(oid_sysdescr));

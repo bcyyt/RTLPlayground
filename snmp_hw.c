@@ -42,44 +42,6 @@ bool snmp_hw_port_macs(uint8_t port) __banked
 	return true;
 }
 
-#if SNMP_PER_PORT_MAC_CACHE
-__xdata uint8_t snmp_mac_buckets[SNMP_MAC_BUCKETS][SNMP_PORT_MAC_MAX][6];
-__xdata uint8_t snmp_mac_bucket_count[SNMP_MAC_BUCKETS];
-static __xdata uint8_t mac_cache_valid;
-
-void snmp_hw_macs_invalidate(void) __banked
-{
-	mac_cache_valid = 0;
-}
-
-/* One whole-table traversal fills a bucket per chip port. The SNMP agent
- * invalidates the cache at the start of every request, so a GETBULK covering
- * all ports costs a single scan rather than one per port. State is module
- * static XDATA: internal RAM (OSEG) on this target is at its limit. */
-static __xdata uint8_t walk_mac[6], walk_port, walk_i, walk_n;
-
-bool snmp_hw_all_macs(void) __banked
-{
-	if (mac_cache_valid)
-		return true;
-	for (walk_i = 0; walk_i < SNMP_MAC_BUCKETS; walk_i++)
-		snmp_mac_bucket_count[walk_i] = 0;
-	port_l2_mac_walk_begin();
-	while (port_l2_mac_walk_next(walk_mac, &walk_port)) {
-		if (walk_port >= SNMP_MAC_BUCKETS)
-			continue;
-		walk_n = snmp_mac_bucket_count[walk_port];
-		if (walk_n >= SNMP_PORT_MAC_MAX)
-			continue;
-		for (walk_i = 0; walk_i < 6; walk_i++)
-			snmp_mac_buckets[walk_port][walk_n][walk_i] = walk_mac[walk_i];
-		snmp_mac_bucket_count[walk_port] = walk_n + 1;
-	}
-	mac_cache_valid = 1;
-	return true;
-}
-#endif
-
 /* The host edge models SFR command completion, including a stuck engine. */
 #ifdef RTLP_HOST_TEST
 extern void snmp_hw_command(uint16_t reg, uint8_t command);
@@ -123,11 +85,6 @@ static bool user_port(uint8_t port)
 	return MACHINE_PORT_VALID(port);
 #endif
 }
-
-/* A copper port may sit behind an external PHY whose MDIO address differs from
- * the logical port; boot.c programs that address from the machine table. The
- * selection is inlined at its only call site: a helper would add a stack frame
- * to internal RAM, which is at its limit. */
 
 /* A statistics request may start only when no command is in flight and, after
  * a timeout, STAT_GET proves its selector finished. Read-only probe, no reset. */
@@ -222,11 +179,15 @@ bool snmp_hw_admin(uint8_t port, __xdata uint8_t *__xdata state) __banked
 	if (!stat_ready())
 		return false;
 	SFR_SMI_REG_U16 = 0xa610;
-	SFR_SMI_PHY = port == MAC_SDS0 && machine.sds_settings[0].usage == SDS_EPHY
-			  ? machine.sds_settings[0].sds_settings_t.ephy.phy_addr
-			  : port == MAC_SDS1 && machine.sds_settings[1].usage == SDS_EPHY
-				? machine.sds_settings[1].sds_settings_t.ephy.phy_addr
-				: port;
+	/* An external PHY may answer on a different MDIO address than its logical
+	 * port; boot.c programs that address from the machine table. Written as
+	 * plain branches: a temporary here does not fit in internal RAM. */
+	if (port == MAC_SDS0 && machine.sds_settings[0].usage == SDS_EPHY)
+		SFR_SMI_PHY = machine.sds_settings[0].sds_settings_t.ephy.phy_addr;
+	else if (port == MAC_SDS1 && machine.sds_settings[1].usage == SDS_EPHY)
+		SFR_SMI_PHY = machine.sds_settings[1].sds_settings_t.ephy.phy_addr;
+	else
+		SFR_SMI_PHY = port;
 	SFR_SMI_DEV = (uint8_t)((31U << 3) | 2U);
 	if (!access(0xa610, SFR_EXEC_READ_SMI))
 		return false;
