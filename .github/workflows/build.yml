@@ -67,6 +67,16 @@ jobs:
         env:
           BASELINE: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && '../baseline' || '' }}
         run: bash tools/ci-firmware.sh validate "$BASELINE"
+      - name: Keep the 3009 occupancy maps
+        if: github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/upload-artifact@main
+        with:
+          name: occupancy-ik3009
+          path: |
+            source/output/IKUAI_IK_S3009MT/rtlplayground.map
+            source/output/IKUAI_IK_S3009MT/rtlplayground.mem
+            source/output/IKUAI_IK_S3009MT/html_min
+          if-no-files-found: error
 
   prepare:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
