@@ -907,6 +907,8 @@ static void scenario_upload_reset_owner(void)
 	      "verified upload records reset intent in its slot");
 
 	uip_conn->appstate.tstate = TSTATE_TX;
+	uip_conn->tcpstateflags = UIP_ESTABLISHED;
+	CHECK(httpd_flash_busy(), "scheduled reboot waits while the upload verdict is pending");
 	uip_conn->mss = MSS_FULL;
 	slen = 10;
 	sent_len = 5;
@@ -919,6 +921,7 @@ static void scenario_upload_reset_owner(void)
 	httpd_appcall();
 	CHECK(reset_calls == 1 && slen == 0,
 	      "final verdict ACK resets after all response bytes are acknowledged");
+	CHECK(!httpd_flash_busy(), "completed upload releases the scheduled reboot guard");
 
 	/* No verdict ACK: a later connection reuses the same slot. */
 	reset_calls = 0;
@@ -1612,6 +1615,24 @@ static void scenario_login_without_cookie_replaces_least_recently_used(void)
 	fake_now = 0;
 }
 
+static void scenario_logout(void)
+{
+	static const char post[] =
+		"POST /logout HTTP/1.1\r\n"
+		"Cookie: session=aaaaaaaaaaaa\r\n"
+		"Content-Length: 0\r\n\r\n";
+
+	login_session_start();
+	fill_sessions();
+	client_send(TCP_ACK | TCP_PSH, post, (int)strlen(post));
+	CHECK(stream_contains("HTTP/1.1 303 See Other\r\n") &&
+	      stream_contains("Location: /login.html\r\n") && stream_contains("Max-Age=0;"),
+	      "logout: redirect to login and expire the browser cookie");
+	CHECK(!*slot_id(1) && others_kept(0, 2, 3),
+	      "logout: invalidate only the session that logged out");
+	fake_now = 0;
+}
+
 static int cookie_opens(const char *cookie, const char *stored)
 {
 	char get[256];
@@ -2246,6 +2267,7 @@ int main(int argc, char **argv)
 
 	scenario_login_with_valid_cookie_reuses_its_slot();
 	scenario_login_without_cookie_replaces_least_recently_used();
+	scenario_logout();
 	scenario_session_cookie_must_match();
 	scenario_dhcp_server();
 	scenario_dhcp_settings();

@@ -152,7 +152,7 @@ static void test_phy_config(void)
 	for (int i = 0; i < op_n; i++)
 		if (ops[i].kind == OP_PHY_WR && ops[i].a == MAC_SDS1 && ops[i].reg == 0x758b)
 			saw_758b_sds1 = true;
-	CHECK(saw_758b_sds1, "MAC_SDS1 still executes MMD30.0x758b reset");
+	CHECK(!saw_758b_sds1, "MAC_SDS1 skips MMD30.0x758b reset");
 }
 
 static void test_sds_reg04_and_patch_table(void)

@@ -5,6 +5,11 @@
     "pcb": "PCB_SWTG018AS_A_V2_0_1_19649"
   },
   {
+    "machine": "AMPCOM_WAMJHJ_8125MNG",
+    "friendly_name": "Ampcom WAMJHJ-8125MNG",
+    "pcb": "PCB_SWTG018AS_A_V2_0_1_19649"
+  },
+  {
     "machine": "BINARDAT_2G06_04210GSM",
     "friendly_name": "Binardat 2G06-04210GSM",
     "pcb": "20240111"
@@ -102,6 +107,11 @@
     "pcb": "PCB_K0402W_V3_0"
   },
   {
+    "machine": "HISOURCE_HI_K0501WS_V1_0",
+    "friendly_name": "Hisource Hi-K0501WS V1.0",
+    "pcb": "PCB_K0501W_V1_0"
+  },
+  {
     "machine": "HISOURCE_HI_K0801WS",
     "friendly_name": "Hisource Hi-K0801WS",
     "pcb": "PCB_K0801W_V2_0"
@@ -147,6 +157,11 @@
     "pcb": "PCB_310S_4T2XT_V1_0_0_22273"
   },
   {
+    "machine": "HORACO_ZX_AFGW_SWTG218ANS_150",
+    "friendly_name": "Horaco ZX-AFGW-SWTG218ANS-150",
+    "pcb": "PCB_AFG_SWTG118ANS_V1_2_17459"
+  },
+  {
     "machine": "HORACO_ZX_SG4T2",
     "friendly_name": "Horaco ZX-SG4T2",
     "pcb": "PCB_SWTG024AS_A_V2_0_1_19650__UNMANAGED"
@@ -155,6 +170,11 @@
     "machine": "HORACO_ZX_SWTGW218AS",
     "friendly_name": "Horaco ZX-SWTGW218AS",
     "pcb": "PCB_SWTG118AS_V2_1_17462"
+  },
+  {
+    "machine": "HUOYEE_IG204",
+    "friendly_name": "Huoyee IG204",
+    "pcb": "PB_2131"
   },
   {
     "machine": "IKUAI_IK_S3009MT",
@@ -289,6 +309,11 @@
     "pcb": "PCB_K0402W_V3_0"
   },
   {
+    "machine": "MIMC_D8S1TX",
+    "friendly_name": "MIMC D8S1TX",
+    "pcb": "PCB_K0801W_V2_0"
+  },
+  {
     "machine": "MOKERLINK_2G040210GSM",
     "friendly_name": "MokerLink 2G040210GSM",
     "pcb": "2M_PCB43_V1_1"
@@ -336,6 +361,11 @@
   {
     "machine": "RUIYING_RY_5GT_1SX",
     "friendly_name": "Ruiying RY-5GT-1SX",
+    "pcb": "FG_5GT_1SX_V1_1"
+  },
+  {
+    "machine": "RUIYING_RY_5GT_1SX_POE",
+    "friendly_name": "Ruiying RY-5GT-1SX-POE",
     "pcb": "FG_5GT_1SX_V1_1"
   },
   {
@@ -393,6 +423,11 @@
     "machine": "SODOLA_SL_SWTGW215AS_D",
     "friendly_name": "Sodola SL-SWTGW215AS-D",
     "pcb": "PCB_SWTG115AS_V2_1_17443"
+  },
+  {
+    "machine": "SODOLA_SGT0108S",
+    "friendly_name": "Sodola SGT0108S",
+    "pcb": "25GF_10G_V1_03"
   },
   {
     "machine": "STEAMEMO_IG204_V1",
@@ -483,6 +518,11 @@
     "machine": "YUANLEY_YS25_0402M",
     "friendly_name": "YuanLey YS25-0402M",
     "pcb": "S25G2206FP_V1_1"
+  },
+  {
+    "machine": "YULINCA_2G09110GSMN",
+    "friendly_name": "YuLinca 2G09110GSMN",
+    "pcb": "PCB_SWTG018AS_A_V2_0_1_19649"
   },
   {
     "machine": "ZOERAX_HG0402XG",

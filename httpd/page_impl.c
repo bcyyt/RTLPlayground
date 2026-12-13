@@ -1096,9 +1096,12 @@ void send_ports(void)
 			str_code_to_html("," JSONQUOTE("isSFP") ":true," JSONQUOTE("enabled") ":");
 			if (!(sfp_pins_last & (0x1 << (sfp << 2)))) {
 				bool_to_json(1);
+				uint8_t options = sfp_options[sfp];
+				if (sfp_ddm_inferred[sfp])
+					options |= SFP_DDM_SUPPORTED;
 				str_code_to_html("," JSONQUOTE("sfp_options") ":\"0x");
-				byte_to_html(sfp_options[sfp]);
-				if (sfp_options[sfp] & 0x40) {
+				byte_to_html(options);
+				if (options & SFP_DDM_SUPPORTED) {
 					str_code_to_html("\"," JSONQUOTE("sfp_temp") ":\"0x");
 					sfp_send_data(sfp, 224, 2);
 					str_code_to_html("\"," JSONQUOTE("sfp_vcc") ":\"0x");
@@ -1109,7 +1112,7 @@ void send_ports(void)
 					sfp_send_data(sfp, 230, 2);
 					str_code_to_html("\"," JSONQUOTE("sfp_rxpower") ":\"0x");
 					sfp_send_data(sfp, 232, 2);
-					if (sfp_options[sfp] & 0x10) {
+					if (options & SFP_DDM_EXTERNAL_CAL) {
 						str_code_to_html("\"," JSONQUOTE("sfp_temp_cal") ":\"0x");
 						sfp_send_data(sfp, 212, 4);
 						str_code_to_html("\"," JSONQUOTE("sfp_vcc_cal") ":\"0x");
@@ -1137,6 +1140,8 @@ void send_ports(void)
 				} else {
 					bool_to_json(sfp_pins_last & (0x2 << (sfp << 2)));
 				}
+				if (sfp_ddm_inferred[sfp])
+					str_code_to_html("," JSONQUOTE("sfp_ddm_inferred") ":true");
 			} else {
 				bool_to_json(0);
 			}

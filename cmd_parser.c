@@ -55,6 +55,9 @@ extern __code const struct machine machine;
 extern __xdata bool stp_enabled;
 extern __code const uint8_t log_to_phys_port[9];
 extern __xdata bool lldp_enabled;
+#ifdef DEBUG
+extern __xdata uint8_t cmd_capture;
+#endif
 
 extern volatile __xdata uint32_t ticks;
 extern volatile __xdata uint8_t sfr_data[4];
@@ -580,6 +583,89 @@ static uint8_t cmd_word_number(uint8_t word, uint16_t max) __reentrant
 	return len && atoi_results_short <= max && cmd_is_space_or_nul(idx + len);
 }
 
+static uint16_t parse_router_ports(uint8_t first)
+{
+	__xdata uint16_t ports = 0;
+	for (__xdata uint8_t word = first; word < cmd_words_len; word++) {
+		if (!cmd_parse_port_separator(cmd_words_b[word]))
+			return 0;
+		ports |= PORT_BIT(atoi_results_u8);
+	}
+	return ports;
+}
+
+static void parse_igmp_router(void)
+{
+	static __xdata uint16_t vid, ports;
+
+	if (cmd_words_len == 2) {
+		igmp_static_router_show();
+		return;
+	}
+	if (cmd_words_len < 4 || !cmd_word_number(2, 4094) || !atoi_results_short)
+		goto invalid;
+	vid = atoi_results_short;
+	if (cmd_words_len == 4 && cmd_compare(3, "delete")) {
+		igmp_static_router_set(vid, 0);
+		return;
+	}
+	ports = parse_router_ports(3);
+	if (!ports)
+		goto invalid;
+	if (vlan_get(vid) || !(sfr_data[0] & 0x02)) {
+		cmd_error("VLAN does not exist\n");
+		return;
+	}
+	if (!igmp_static_router_set(vid, ports))
+		cmd_error("Static IGMP router table is full\n");
+	return;
+invalid:
+	cmd_error("igmp router [<vid> <port>...|<vid> delete]\n");
+}
+
+static void parse_mld_router(void)
+{
+	if (cmd_words_len == 2) {
+		mld_router_show();
+		return;
+	}
+	if (cmd_words_len == 3 && cmd_compare(2, "off")) {
+		mld_router_set(0);
+		return;
+	}
+	__xdata uint16_t ports = parse_router_ports(2);
+	if (ports)
+		mld_router_set(ports);
+	else
+		cmd_error("mld router [<port>...|off]\n");
+}
+
+static void parse_reboot_schedule(void) __reentrant
+{
+	if (cmd_words_len == 2) {
+		itoa_short(reboot_schedule.days);
+		write_char(' ');
+		itoa_short(reboot_schedule.minute);
+		write_char('\n');
+		return;
+	}
+
+	/* Older startup files may have a seconds field. Apply their minute. */
+	if (cmd_words_len != 4 &&
+	    (save_cmd || cmd_words_len != 5 || !cmd_word_number(4, 59)))
+		goto invalid;
+	if (!cmd_word_number(2, 127))
+		goto invalid;
+	uint8_t days = atoi_results_short;
+	if (!cmd_word_number(3, 1439))
+		goto invalid;
+	scheduled_reboot_set(days, atoi_results_short);
+	return;
+
+invalid:
+	cmd_error("Usage: reboot schedule [<days> <minute>]\n");
+}
+
 static void wol_schedule_show(void) __reentrant
 {
 	print_string("Wake-on-LAN schedules\n");
@@ -991,6 +1077,7 @@ void parse_vlan(void)
 		if (cmd_words_len == 3 && cmd_compare(2, "d")) {
 			igmp_vlan_changed(vlan_settings.vlan);
 			vlan_delete(vlan_settings.vlan);
+			igmp_static_router_set(vlan_settings.vlan, 0);
 			return;
 		}
 
@@ -1556,7 +1643,7 @@ bool sfp_print_measurements(uint8_t sfp)
 		return false;
 
 	print_string("Options: "); print_byte(sfp_buf[0]); write_char('\n');
-	if (!(sfp_options[sfp] & 0x40))
+	if (!(sfp_options[sfp] & SFP_DDM_SUPPORTED) && !sfp_ddm_inferred[sfp])
 		return true;
 	if (!sfp_read_block(sfp, 224, 16))
 		return false;
@@ -2290,8 +2377,10 @@ void parse_session(void)
 void cmd_tokenize(void) __banked
 {
 #ifdef DEBUG
-	print_string("Tokenizing command\n");
-	write_char('<'); write_char('\n');
+	if (!cmd_capture) {
+		print_string("Tokenizing command\n");
+		write_char('<'); write_char('\n');
+	}
 #endif
 	err_status = ERR_OK;
 	uint8_t line_ptr = 0;
@@ -2374,18 +2463,20 @@ void print_sw_version(void) __banked {
 void cmd_parser(void) __banked
 {
 #ifdef DEBUG
-	print_long(ticks);
-	print_string("Parsing command\n");
-	write_char('<'); write_char('\n');
-	print_string("CMD-words: ");
-	print_byte(cmd_words_len); write_char(' ');
-	print_byte(cmd_words_b[0]); write_char(' ');
-	print_byte(cmd_words_b[1]); write_char(' ');
-	print_byte(cmd_words_b[2]); write_char(' ');
-	print_byte(cmd_words_b[3]); write_char(' ');
-	print_byte(cmd_words_b[4]); write_char(' ');
-	print_byte(cmd_words_b[5]); write_char(' ');
-	print_byte(cmd_words_b[6]); write_char('\n');
+	if (!cmd_capture) {
+		print_long(ticks);
+		print_string("Parsing command\n");
+		write_char('<'); write_char('\n');
+		print_string("CMD-words: ");
+		print_byte(cmd_words_len); write_char(' ');
+		print_byte(cmd_words_b[0]); write_char(' ');
+		print_byte(cmd_words_b[1]); write_char(' ');
+		print_byte(cmd_words_b[2]); write_char(' ');
+		print_byte(cmd_words_b[3]); write_char(' ');
+		print_byte(cmd_words_b[4]); write_char(' ');
+		print_byte(cmd_words_b[5]); write_char(' ');
+		print_byte(cmd_words_b[6]); write_char('\n');
+	}
 #endif
 	if (cmd_words_len >= 1) {
 		if (cmd_compare(0, "reset")) {
@@ -2468,6 +2559,10 @@ void cmd_parser(void) __banked
 			dns_parse();
 		} else if (cmd_compare(0, "ntp") || cmd_compare(0, "time")) {
 			ntp_parse();
+		} else if (cmd_compare(0, "reboot") && cmd_compare(1, "schedule")) {
+			parse_reboot_schedule();
+			if (cmd_words_len == 2)
+				return;
 		} else if (cmd_compare(0, "ip2")) {
 			parse_secondary_ip();
 		} else if (cmd_compare(0, "ip")) {
@@ -2559,8 +2654,10 @@ void cmd_parser(void) __banked
 				igmp_show();
 			else if (cmd_compare(1, "status"))
 				print_string(igmpEnabled ? "IGMP on\n" : "IGMP off\n");
+			else if (cmd_compare(1, "router"))
+				parse_igmp_router();
 			else {
-				cmd_error("igmp on|off|show|status\n");
+				cmd_error("igmp on|off|show|status|router\n");
 			}
 		} else if (cmd_compare(0, "mld")) {
 			if (cmd_words_len == 2 && cmd_compare(1, "on"))
@@ -2569,8 +2666,10 @@ void cmd_parser(void) __banked
 				mld_set(0);
 			else if (cmd_words_len == 2 && cmd_compare(1, "status"))
 				print_string(mld_enabled ? "MLD on\n" : "MLD off\n");
+			else if (cmd_compare(1, "router"))
+				parse_mld_router();
 			else
-				cmd_error("mld on|off|status\n");
+				cmd_error("mld on|off|status|router\n");
 		} else if (cmd_compare(0, "mac")) {
 			parse_mac_cmd();
 		} else if (cmd_compare(0, "wol")) {
@@ -2749,6 +2848,8 @@ void cmd_parser(void) __banked
 		    !cmd_compare(0, "telnet") &&
 #endif
 		    !(cmd_words_len == 1 && cmd_compare(0, "led")) &&
+		    !(cmd_words_len == 2 && (cmd_compare(0, "igmp") || cmd_compare(0, "mld")) &&
+		      (cmd_compare(1, "router") || cmd_compare(1, "status"))) &&
 		    !((cmd_compare(0, "snmp") || cmd_compare(0, "dot1x")) && cmd_compare(1, "show"))) {
 			// Find end of the cmd-buffer, looking for the NUL-byte.
 			uint8_t i = cmd_words_b[cmd_words_len - 1];

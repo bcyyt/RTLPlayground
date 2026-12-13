@@ -19,10 +19,15 @@ extern __xdata struct machine_runtime machine_detected;
 /*
  * Configure the PHY-Side of the SDS-SDS link between SoC and PHY
  */
-void static sds_init(void)
+static void sds_phy_init(void)
 {
 	phy_read(0, PHY_MMD30, 0xd);
 	uint16_t pval = SFR_DATA_U16;
+#ifdef BOARD_S25G2106FP_V1_1
+	// Some board revisions leave MAC0 without a PHY.
+	if (pval == 0xffff)
+		return;
+#endif
 
 	// PHY Initialization:
 	REG_WRITE(0x2f8, 0, 0, pval >> 8, pval);
@@ -39,6 +44,10 @@ void static sds_init(void)
 
 	phy_read(0, PHY_MMD30, 0xd);
 	pval = SFR_DATA_U16;
+#ifdef BOARD_S25G2106FP_V1_1
+	if (pval == 0xffff)
+		return;
+#endif
 
 	REG_WRITE(0x2f8, 0, 0, pval >> 8, pval);
 
@@ -46,41 +55,22 @@ void static sds_init(void)
 	REG_WRITE(0x2f4, 0, 0, pval >> 8, pval);
 
 	phy_write_mask(0x1, PHY_MMD30, 0xd, pval);
+}
+
+static void sds_init(void)
+{
+	sds_phy_init();
 
 	if (machine_detected.isN) {
-		uint16_t pval;
-
 		print_string("  N-settings");
-		// Serdes 0 RX PN swap for 64B/66B
-		sds_read(1, 6, 2);
-		pval = SFR_DATA_U16;
-		sds_write_v(1, 6, 2, pval | 0x2000);
-
-		// Serdes 1 RX PN swap for 8B/10B
-		sds_read(1, 0, 0);
-		pval = SFR_DATA_U16;
-		sds_write_v(1, 0, 0, pval | 0x200);
-
-		// Serdes 0 RX PN swap for 64B/66B
-		sds_read(0, 6, 2);
-		pval = SFR_DATA_U16;
-		sds_write_v(0, 6, 2, pval | 0x2000);
-
 		for (uint8_t sds = 0; sds < 2; sds++) {
-			enum sds_type usage = machine.sds_settings[sds].usage;
-			if (usage == SDS_EPHY) {
-				switch (machine.sds_settings[sds].sds_settings_t.ephy.type) {
-					case RTL8224:
-						// RTL8224: Serdes 0 RX PN swap for 64B/66B
-						// We assume that RTL8373N always paired with RTL8224N.
-						// This sds register value is 0x0000 at reset.
-						// So only write to it.
-						RTL8224_SDS_WRITE(0, 6, 2, 0x2000);
-						break;
-					default:
-						break;
-
-				}
+			// RX P/N swap for 8B/10B and 64B/66B respectively.
+			sds_modify(sds, 0, 0, 0, 0x0200);
+			sds_modify(sds, 6, 2, 0, 0x2000);
+			if (machine.sds_settings[sds].usage == SDS_EPHY &&
+			    machine.sds_settings[sds].sds_settings_t.ephy.type == RTL8224) {
+				// Apply the same 64B/66B polarity to the RTL8224 PCS at reset.
+				RTL8224_SDS_WRITE(0, 6, 2, 0x2000);
 			}
 		}
 	}
@@ -88,6 +78,45 @@ void static sds_init(void)
 	print_string("\nsds_init done\n");
 }
 
+
+#ifdef BOARD_S25G2106FP_V1_1
+static void sds0_phy_address(uint8_t address)
+{
+	reg_read_m(RTL837X_REG_SMI_PORT0_5_ADDR);
+	// MAC3's five PHY address bits start at bit 15.
+	sfr_mask_data(1, 0x80, address << 7);
+	sfr_mask_data(2, 0x0f, address >> 1);
+	reg_write_m(RTL837X_REG_SMI_PORT0_5_ADDR);
+}
+
+static bool sds0_has_rtl8221b(void)
+{
+	phy_read(MAC_SDS0, PHY_MMD_PMAPMD, 2);
+	if (SFR_DATA_U16 != 0x001c)
+		return false;
+	phy_read(MAC_SDS0, PHY_MMD_PMAPMD, 3);
+	return SFR_DATA_U16 == 0xc849 || SFR_DATA_U16 == 0xc84a;
+}
+
+static bool sds0_find_phy(void)
+{
+	uint8_t configured = machine.sds_settings[0].sds_settings_t.ephy.phy_addr;
+
+	if (sds0_has_rtl8221b())
+		return true;
+	// Address zero is the RTL8221 broadcast address.
+	for (__xdata uint8_t address = 1; address < 32; address++) {
+		if (address == configured)
+			continue;
+		sds0_phy_address(address);
+		if (sds0_has_rtl8221b())
+			return true;
+	}
+	sds0_phy_address(configured);
+	print_string("SDS0 RTL8221B not found\n");
+	return false;
+}
+#endif
 
 void static tm_init(void)
 {
@@ -112,12 +141,6 @@ void rtl837x_init(void) __banked
 	sds_init();
 	// Disable all SERDES for configuration
 	REG_SET(RTL837X_REG_SDS_MODES, 0x000037ff);
-
-	if (machine.mdi_cfg != MDI_CFG_KEEP_RESET) {
-		reg_read_m(RTL837X_CFG_PHY_MDI_REVERSE);
-		sfr_mask_data(0, 0x0f, MDI_DEFAULT);
-		reg_write_m(RTL837X_CFG_PHY_MDI_REVERSE);
-	}
 
 	if (machine_detected.isN) {
 		print_string("  TX_POLARITY_SWAP\n");
@@ -146,6 +169,10 @@ void rtl837x_init(void) __banked
 						sds_pcs_config(sds, SDS_10G_USXGMII, true);
 						break;
 					case RTL8221B:
+#ifdef BOARD_S25G2106FP_V1_1
+						if (sds == 0 && !sds0_find_phy())
+							break;
+#endif
 						phy_config_8221b(sds);
 						// Allways start with SGMII.
 						// Link-change will switch over to SDS_2G5_SGMII when 2.5G-link is needed.

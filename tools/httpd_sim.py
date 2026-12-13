@@ -51,6 +51,7 @@ state = {
         64: {"active": True, "name": "sixtyFour", "untagged": [1], "tagged": [2], "pvid":[1]}
     },
     "cmd_history": [],
+    "reboot_schedule": (0, 0),
     "mgmt_vlan": 1,
     "lacp_enabled": True,
     "lags": [
@@ -142,12 +143,15 @@ class Handler(SimpleHTTPRequestHandler):
             302, headers=(("Location", location), *headers)
         )
 
-    def _authenticated(self):
+    def _session(self):
         for item in self.headers.get("Cookie", "").split(";"):
             name, _, value = item.strip().partition("=")
             if name == "session" and value in sessions:
-                return True
-        return False
+                return value
+        return None
+
+    def _authenticated(self):
+        return self._session() is not None
 
     def _protected(self):
         if not self._authenticated():
@@ -240,6 +244,16 @@ class Handler(SimpleHTTPRequestHandler):
                     ),),
                 )
             return self._redirect("/login.html?error=1")
+
+        if path == "/logout":
+            if self.headers.get("Content-Length", "0") != "0":
+                return self._send(400)
+            sessions.discard(self._session())
+            return self._send(303, headers=(
+                ("Location", "/login.html"),
+                ("Set-Cookie", "session=; Path=/; Max-Age=0; SameSite=Strict; HttpOnly"),
+                ("Cache-Control", "no-store"),
+            ))
 
         if self._protected():
             return
@@ -355,6 +369,7 @@ class Handler(SimpleHTTPRequestHandler):
             "pvid": self._parse_pvid,
             "dns": self._parse_dns,
             "ntp": self._parse_ntp,
+            "reboot": self._parse_reboot,
             "lag": self._parse_lag,
             "laghash": self._parse_laghash,
         }
@@ -533,6 +548,19 @@ class Handler(SimpleHTTPRequestHandler):
     def _parse_ntp(self, pieces):
         global state
         return b"NTP on, server ntp.aliyun.com, address 0.0.0.0, interval 60 min, timezone +08:00, dst off\nTime not synchronised"
+
+    def _parse_reboot(self, pieces):
+        if pieces == ["reboot", "schedule"]:
+            return ("%d %d" % state["reboot_schedule"]).encode()
+        if pieces[1:2] == ["schedule"] and len(pieces) == 4:
+            try:
+                days, minute = map(int, pieces[2:])
+                if 0 <= days <= 127 and 0 <= minute <= 1439:
+                    state["reboot_schedule"] = (days, minute)
+                    return b"OK"
+            except ValueError:
+                pass
+        return b"Usage: reboot schedule [<days> <minute>]"
 
     def _parse_dns(self,pieces):
         global state

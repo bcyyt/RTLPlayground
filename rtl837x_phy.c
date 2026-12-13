@@ -204,13 +204,6 @@ void phy_config_8221b(uint8_t sds) __banked
 	print_byte(SFR_DATA_8);
 	print_byte(SFR_DATA_0);
 
-	if (!(machine.sds_flags[sds] & SDS_SKIP_PHY_RESET)) {
-		// Some boards need this reset to establish a link.
-		phy_write(phy, PHY_MMD30, 0x758b, 0x0001);
-		delay(20);
-		phy_write(phy, PHY_MMD30, 0x758b, 0x0005);
-	}
-
 	delay(20);
 	// PHY configuration: External 8221B?
 	//	p081e.75f3:ffff P000100.1e0075f3:fffe

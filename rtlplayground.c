@@ -1185,7 +1185,7 @@ void handle_button(void)
 			else
 			{
 				print_string("Short button press detected; no action.\n");
-				set_sys_led_state(SYS_LED_ON);
+				set_sys_led_state(machine.high_leds.sys_blink ? SYS_LED_SLOW : SYS_LED_ON);
 			}
 		}
 		else
@@ -1311,6 +1311,8 @@ static void handle_tick(void)
 			igmp_tick();
 		dhcpd_tick();
 		wol_tick();
+		if (scheduled_reboot_due() && !httpd_flash_busy())
+			reset_chip();
 		if ((machine.sds_flags[0] | machine.sds_flags[1]) & SDS_RECOVER_LINK)
 			sds_poll_recovery();
 		link_irq = 1;
@@ -1896,7 +1898,7 @@ void main(void)
 	timer_set(&sfp_poll, SFP_TICK_STEP);
 	idle_ready = 1;
 
-	set_sys_led_state(SYS_LED_ON);
+	set_sys_led_state(machine.high_leds.sys_blink ? SYS_LED_SLOW : SYS_LED_ON);
 
 	cmd_editor_init();
 

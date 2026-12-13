@@ -97,6 +97,15 @@ __xdata uint32_t now;
 #define TSTATE_POSTBODY		6
 #define TSTATE_HEADER		7
 
+uint8_t httpd_flash_busy(void) __banked
+{
+	/* HTTP owns slot 0. The optional Telnet console has its own slot. */
+	__xdata struct httpd_state *s = &uip_conns[0].appstate;
+	return uip_conn_active(0) &&
+		(s->tstate == TSTATE_MULTIPART || s->tstate == TSTATE_POST ||
+		 (s->tstate == TSTATE_TX && s->reset_pending));
+}
+
 extern __xdata uint16_t crc_value;
 __xdata uint16_t crc_final;
 void crc16_bank1(__xdata uint8_t *v) __naked;
@@ -664,7 +673,7 @@ static void run_login_body(__xdata uint8_t *body)
 		slen = strtox(outbuf, LOGIN_REDIRECT "/index.html\r\n"
 				      "Set-Cookie: session=");
 		session_new();
-		slen += strtox(outbuf + slen, "; SameSite=Strict\r\n\r\n");
+		slen += strtox(outbuf + slen, "; Path=/; SameSite=Strict; HttpOnly\r\n\r\n");
 	} else {
 		dbg_string("Password invalid!\n");
 		slen = strtox(outbuf, LOGIN_REDIRECT "/login.html?error=1\r\n\r\n");
@@ -797,6 +806,13 @@ void handle_post(uint16_t body_off)
 				slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
 				s->reset_pending = RESET_FACTORY;
 			}
+			return;
+		}
+		if (!strcmp(request_path, "logout")) {
+			if (content_length || body_off != uip_len)
+				send_bad_request();
+			else
+				session_logout();
 			return;
 		}
 		if (!content_type) {

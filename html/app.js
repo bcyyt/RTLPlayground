@@ -114,6 +114,7 @@ var LANG = {
         changes_updated: "The pending changes were updated. Review them before discarding.",
         hdr_save: "Save to flash",
         hdr_save_t: "Save running config to flash",
+        hdr_logout: "Log out",
         th_auto: "System",
         sy_display: "Display",
         sy_theme: "Theme",
@@ -173,6 +174,7 @@ var LANG = {
         p_txbias: "TX bias",
         p_txpower: "TX power",
         p_rxpower: "RX power",
+        p_reported: " (module-reported)",
         p_txfault: "TX fault",
         p_txdis: "TX disabled",
         p_rxlos: "RX LOS",
@@ -339,6 +341,8 @@ var LANG = {
         iso_intro: "Each ingress port forwards only to the egress ports selected in its row.",
         iso_legend: "A port’s own cell is always allowed. Red port numbers indicate a blocked destination.",
         lag_hash: "Hash:",
+        lag_label: "LAG",
+        lag_group: "LAG {n}",
         lag_note: "A LAG needs at least one member to be saved in the startup config; applying an empty group clears it.",
         lacp_heading: "LACP (802.3ad)",
         lag_mode: "Mode",
@@ -385,6 +389,9 @@ var LANG = {
         sy_services: "Services",
         nav_multicast: "Multicast",
         mld_note: "MLDv1 uses hardware snooping. MLDv2 reports and unknown IPv6 multicast are flooded within the VLAN.",
+        multicast_router_ports: "Static router ports",
+        igmp_router_note: "Only active VLAN members can act as routers. Clear all selections to remove the settings for this VLAN.",
+        mld_router_note: "Applies to MLDv1 snooping across the switch. Clear all selections to remove the setting.",
         nav_igmp: "IGMP Snooping",
         nav_mld: "MLD Snooping",
         "nav_dhcp-snooping": "DHCP Snooping",
@@ -406,12 +413,19 @@ var LANG = {
         sy_cmd: "CLI command...",
         sy_send: "Send",
         sy_startup: "Startup configuration",
-        sy_replayed: "replayed on every boot",
+        sy_replayed: "replayed on every boot, with unknown lines highlighted before writing",
         sy_reload: "Reload from flash",
+        sy_cfg_backup: "Download backup",
+        sy_cfg_import: "Import file",
+        sy_cfg_bad_file: "Select a nonempty UTF-8 configuration file.",
         sy_write: "Write to flash",
-        sy_unknown_note: "Unknown lines are highlighted before writing.",
         sy_maint: "Maintenance",
         sy_reboot: "Reboot switch",
+        sy_reboot_schedule: "Scheduled reboot",
+        sy_reboot_time: "Reboot time",
+        sy_reboot_note: "Select the days to reboot. Clear all days to disable. The switch clock must be set.",
+        sy_mon: "Mon", sy_tue: "Tue", sy_wed: "Wed", sy_thu: "Thu",
+        sy_fri: "Fri", sy_sat: "Sat", sy_sun: "Sun",
         sy_factory_reset: "Restore factory settings",
         sy_lang: "Language",
         sy_ip_err: "Invalid IP / netmask / gateway",
@@ -454,6 +468,7 @@ var LANG = {
         sy_pw_q: "Change admin password?",
         sy_pw_d: "Changing the password ends all sessions. Sign in again and save to flash to keep it after reboot.",
         sy_reboot_q: "Reboot the switch?",
+        sy_reboot_interrupt: "Network traffic will pause while the switch reboots.",
         sy_reboot_d: "There are UNSAVED changes and they will be lost. Save to flash first if you want to keep them.",
         sy_rebooting: "Rebooting. Reconnect in about 20 s.",
         sy_reboot_failed: "The reboot request failed (HTTP {n}).",
@@ -619,6 +634,7 @@ var LANG = {
         changes_updated: "待保存的更改已更新，请核对后再丢弃。",
         hdr_save: "保存到 Flash",
         hdr_save_t: "将运行配置保存到 Flash",
+        hdr_logout: "退出登录",
         th_auto: "跟随系统",
         sy_display: "显示",
         sy_theme: "主题",
@@ -678,6 +694,7 @@ var LANG = {
         p_txbias: "TX 偏置电流",
         p_txpower: "TX 光功率",
         p_rxpower: "RX 光功率",
+        p_reported: "（模块报告）",
         p_txfault: "TX 故障",
         p_txdis: "TX 禁用",
         p_rxlos: "RX 信号丢失",
@@ -844,7 +861,9 @@ var LANG = {
         iso_intro: "每个入口端口只向该行勾选的出口转发帧。",
         iso_legend: "端口自身始终放行。红色端口号表示该行有出口被限制。",
         lag_hash: "哈希:",
-        lag_note: "LAG 至少需要一个成员才能保存到启动配置；应用空组将清除该组。",
+        lag_label: "汇聚组",
+        lag_group: "汇聚组 {n}",
+        lag_note: "汇聚组至少需要一个成员端口才能保存到启动配置。应用空组将清除该组。",
         lacp_heading: "LACP (802.3ad)",
         lag_mode: "模式",
         lag_static: "静态",
@@ -857,7 +876,7 @@ var LANG = {
         lacp_rxstate: "接收状态",
         lacp_rx: "已接收的 LACPDU",
         lacp_psys: "对端系统",
-        lag_clear_q: "清除 LAG {n}?",
+        lag_clear_q: "清除汇聚组 {n}？",
         lag_clear_d: "所有成员端口恢复正常工作。",
         e_title: "节能以太网 (EEE)",
         e_adv: "本端通告",
@@ -890,6 +909,9 @@ var LANG = {
         sy_services: "服务",
         nav_multicast: "组播",
         mld_note: "硬件侦听 MLDv1。MLDv2 报告和未知 IPv6 组播在 VLAN 内泛洪。",
+        multicast_router_ports: "静态路由端口",
+        igmp_router_note: "只有符合转发条件的 VLAN 成员端口可作为路由端口。取消全部勾选可清除该 VLAN 的设置。",
+        mld_router_note: "适用于整台交换机的 MLDv1 侦听。取消全部勾选可清除设置。",
         nav_igmp: "IGMP 侦听",
         nav_mld: "MLD 侦听",
         "nav_dhcp-snooping": "DHCP 侦听",
@@ -911,12 +933,19 @@ var LANG = {
         sy_cmd: "CLI 命令...",
         sy_send: "发送",
         sy_startup: "启动配置",
-        sy_replayed: "每次启动时重新执行",
+        sy_replayed: "每次启动时重新执行，未知行会在写入前高亮显示。",
         sy_reload: "从 Flash 重新读取",
+        sy_cfg_backup: "下载备份",
+        sy_cfg_import: "导入文件",
+        sy_cfg_bad_file: "请选择非空的 UTF-8 配置文件。",
         sy_write: "写入 Flash",
-        sy_unknown_note: "未知行会在写入前高亮显示。",
         sy_maint: "维护",
         sy_reboot: "重启交换机",
+        sy_reboot_schedule: "定时重启",
+        sy_reboot_time: "重启时间",
+        sy_reboot_note: "选择重启的星期，全部取消即关闭。交换机需先完成校时。",
+        sy_mon: "周一", sy_tue: "周二", sy_wed: "周三", sy_thu: "周四",
+        sy_fri: "周五", sy_sat: "周六", sy_sun: "周日",
         sy_factory_reset: "恢复出厂设置",
         sy_lang: "语言",
         sy_ip_err: "IP / 子网掩码 / 网关无效",
@@ -959,6 +988,7 @@ var LANG = {
         sy_pw_q: "修改管理员密码?",
         sy_pw_d: "修改密码会结束所有会话。重新登录后保存到 Flash，可在重启后保留新密码。",
         sy_reboot_q: "重启交换机?",
+        sy_reboot_interrupt: "重启期间网络连接会暂时中断。",
         sy_reboot_d: "存在未保存的更改，重启后将丢失。如需保留请先保存到 Flash。",
         sy_rebooting: "正在重启，约 20 秒后可重新连接。",
         sy_reboot_failed: "重启请求失败（HTTP {n}）。",
@@ -1147,6 +1177,7 @@ $("langSel").addEventListener("change", function() {
 i18nApply();
 
 var cardFields = "input.in, select.in";
+var rowLabels = "label.row > .lb";
 
 function inputLength(input) {
     if (input.type === "number") return Math.max(input.min.length, input.max.length, 1);
@@ -1171,6 +1202,9 @@ function fitCardControls(card, selector) {
     var labelWidth = Math.ceil(Math.max(0, ...Array.from(labels, function(label) {
         return label.getBoundingClientRect().width;
     })));
+    var rowLabelWidth = Math.ceil(Math.max(0, ...Array.from(card.querySelectorAll(rowLabels), function(label) {
+        return label.getBoundingClientRect().width;
+    })));
     card.removeAttribute("data-measuring-controls");
     var shorter = Math.min(inputWidth, selectWidth);
     var similar = Math.abs(inputWidth - selectWidth) <= Math.max(36, shorter / 4);
@@ -1178,13 +1212,14 @@ function fitCardControls(card, selector) {
         inputWidth = selectWidth = Math.max(inputWidth, selectWidth);
     card.style.setProperty("--input-width", inputWidth ? inputWidth + "px" : "auto");
     card.style.setProperty("--select-width", selectWidth ? selectWidth + "px" : "auto");
+    card.style.setProperty("--row-label-content", rowLabelWidth + "px");
     if (labels.length)
         card.style.setProperty("--option-width", Math.max(labelWidth, inputWidth, selectWidth) + "px");
 }
 
 document.querySelectorAll(".match-control-width, [data-fit-selects]").forEach(function(card) {
     var selector = card.hasAttribute("data-fit-selects") ? "select.in" : cardFields;
-    var measured = selector + ", .options label > span";
+    var measured = selector + ", .options label > span, " + rowLabels;
     var frame;
     function resize() {
         if (!frame) frame = requestAnimationFrame(function() {
@@ -1213,7 +1248,7 @@ document.querySelectorAll(".match-control-width, [data-fit-selects]").forEach(fu
 var _q = Promise.resolve();
 var fwUpdating = false;
 
-function api(path, opts) {
+function api(path, opts, binary) {
     return new Promise(function(resolve, reject) {
         _q = _q.then(function() {
             if (fwUpdating) {
@@ -1232,7 +1267,7 @@ function api(path, opts) {
                     if (!fwUpdating) location.href = "/login.html";
                     throw new Error("auth");
                 }
-                return r.text().then(function(body) {
+                return (binary ? r.blob() : r.text()).then(function(body) {
                     clearTimeout(to);
                     resolve({
                         ok: r.ok,
@@ -1312,10 +1347,13 @@ var CONF_CMDS = [
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+filter\s+(on|off)$/,
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+p2p\s+(auto|on|off)$/,
     /^(igmp|mld)\s+(on|off)$/,
+    /^igmp\s+router\s+\d{1,4}\s+(delete|[1-9](\s+[1-9])*)$/,
+    /^mld\s+router\s+(off|[1-9](\s+[1-9])*)$/,
     /^mtu\s+\d+\s+\d+$/,
     /^l2\s+aging\s+\d+$/,
     /^l2\s+static\s+\d{1,2}\s+(?:delete|\d{1,4}\s+[a-fA-F0-9:-]{17}\s+\d{1,2}(?:\s+(?:name=[a-fA-F0-9]{2,80}|[\d.]+))?)$/,
     /^wol\s+schedule\s+[1-8]\s+(?:delete|(?:off|\d{1,4})\s+[a-f0-9:-]{17}\s+(?:auto|\d{1,4})\s+[a-f0-9]{2,62})$/i,
+    /^reboot\s+schedule\s+\d{1,3}\s+\d{1,4}(?:\s+\d{1,2})?$/,
     /^lldp\s+(on|off)$/,
     /^bw\s+(in|out)\s+\d+\s+\S+$/,
     /^storm\s+\d+\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
@@ -1808,14 +1846,19 @@ function sfpDiagnosticRows(p) {
     var rows = [];
     var ext = p.sfp_options & 0x40;
     var hasState = ext && /^0x[0-9a-f]{2}$/i.test(p.sfp_state);
+    if (p.sfp_ddm_inferred && (!hasState || (Number(p.sfp_state) & 1))) {
+        ext = 0;
+        hasState = false;
+    }
     if (ext) {
+        var reported = p.sfp_ddm_inferred ? t("p_reported") : "";
         var tx = calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal) / 10000;
         var rx = calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal) / 10000;
         if (hasSfpWord(p.sfp_temp)) rows.push([t("p_temp"), (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C"]);
         if (hasSfpWord(p.sfp_vcc)) rows.push([t("p_vcc"), (calSO(pU16(p.sfp_vcc), p.sfp_vcc_cal) / 10000).toFixed(2) + " V"]);
-        if (hasSfpWord(p.sfp_txbias)) rows.push([t("p_txbias"), (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA"]);
-        if (hasSfpWord(p.sfp_txpower)) rows.push([t("p_txpower"), tx.toFixed(3) + " mW / " + dBm(tx).toFixed(2) + " dBm"]);
-        if (hasSfpWord(p.sfp_rxpower)) rows.push([t("p_rxpower"), rx.toFixed(3) + " mW / " + dBm(rx).toFixed(2) + " dBm"]);
+        if (hasSfpWord(p.sfp_txbias)) rows.push([t("p_txbias"), (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA" + reported]);
+        if (hasSfpWord(p.sfp_txpower)) rows.push([t("p_txpower"), tx.toFixed(3) + " mW / " + dBm(tx).toFixed(2) + " dBm" + reported]);
+        if (hasSfpWord(p.sfp_rxpower)) rows.push([t("p_rxpower"), rx.toFixed(3) + " mW / " + dBm(rx).toFixed(2) + " dBm" + reported]);
         if (hasState) rows.push([t("p_txfault"), t((Number(p.sfp_state) & 0x4) ? "c_yes" : "c_no")]);
         if (hasState) rows.push([t("p_txdis"), t((Number(p.sfp_state) & 0x80) ? "c_yes" : "c_no")]);
     }
@@ -2294,7 +2337,7 @@ function stpKey(pt) {
 }
 
 function stpName(pt) {
-    return pt.lag ? "LAG" + pt.lag + " (" + rangeStr(pt.mbr) + ")" : String(pt.p)
+    return pt.lag ? t("lag_group", {n: pt.lag}) + " (" + rangeStr(pt.mbr) + ")" : String(pt.p)
 }
 
 function stpDhms(x) {
@@ -3097,8 +3140,8 @@ function VlanInit() {
     vlanLoad($("vtable").tBodies[0].firstChild.firstChild.firstChild.dataset.id)
 };
 var l2Rows = [],
-    l2SortCol = "ip",
-    l2SortDir = 1,
+    l2SortCol = "pport",
+    l2SortDir = -1,
     l2Gen = 0;
 
 function l2Load() {
@@ -3123,7 +3166,7 @@ function l2Load() {
                 e.vlan = parseInt(e.vlan, 16);
                 e.stat = e.type === "s";
                 e.pport = e.port === 0 ? "CPU" : e.port;
-                e.where = e.lag ? "LAG" + e.lag : String(e.pport);
+                e.where = e.lag ? t("lag_group", {n: e.lag}) : String(e.pport);
                 all.push(e);
             });
             if (wrapped || ++guard > 140) return all;
@@ -3336,7 +3379,11 @@ function l2Render() {
         return ((x > y) - (x < y)) * l2SortDir || ((a.mac > b.mac) - (a.mac < b.mac));
     });
     $("l2table").querySelectorAll("th[data-sort]").forEach(function(th) {
-        th.querySelector(".arrow").textContent = th.dataset.sort === l2SortCol ? (l2SortDir > 0 ? " \u25b2" : " \u25bc") : "";
+        var active = th.dataset.sort === l2SortCol;
+        var ascending = l2SortDir > 0;
+        th.querySelector(".arrow").textContent = active ? (ascending ? " \u25b2" : " \u25bc") : "";
+        if (active) th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+        else th.removeAttribute("aria-sort");
     });
     var shown = 0;
     rows.forEach(function(e) {
@@ -3549,21 +3596,23 @@ function buildIso() {
     var tb = $("isotbl");
     if (tb.tBodies[0].rows.length) return;
     var destinations = S.n + 1;
-    tb.style.setProperty("--isolation-columns", destinations + 1);
+    tb.style.setProperty("--isolation-destinations", destinations);
     tb.insertBefore(h("colgroup"), tb.tHead);
     tb.insertBefore(h("colgroup", { span: destinations }), tb.tHead);
     var h1 = tb.tHead.insertRow(),
         h2 = tb.tHead.insertRow();
     isoTh(h1, t("iso_from"), {
+        id: "iso-from",
         scope: "col",
         rowspan: "2"
     });
     isoTh(h1, t("iso_to"), {
+        id: "iso-to",
         scope: "colgroup",
         colspan: destinations
     });
     for (var c = 1; c <= destinations; c++)
-        isoTh(h2, c === destinations ? "CPU" : String(c), { scope: "col" });
+        isoTh(h2, c === destinations ? "CPU" : String(c), {id: "iso-to-" + c, scope: "col"});
     for (var r = 1; r <= S.n; r++) {
         var tr = tb.tBodies[0].insertRow();
         isoTh(tr, String(r), {
@@ -3580,6 +3629,7 @@ function buildIso() {
             td.appendChild(h("input", {
                 type: "checkbox",
                 id: "iso" + r + "_" + c,
+                "aria-labelledby": "iso-from isoh" + r + " iso-to iso-to-" + c,
                 onchange: isoTouch
             }));
         }
@@ -3675,7 +3725,7 @@ function buildLag() {
     if (w.children.length) return;
     for (var g = 1; g <= 4; g++)(function(g) {
         var card = h("fieldset", { class: "card" });
-        card.appendChild(h("h2", { text: "LAG " + g }));
+        card.appendChild(h("h2", { text: t("lag_group", {n: g}) }));
         var mr = h("div", { class: "actions small", style: "margin-bottom:10px" });
         mr.appendChild(h("span", { class: "mut", text: t("lag_mode") }));
         var ms = h("select", { class: "in", id: "lgm" + g });
@@ -4406,12 +4456,97 @@ var multicastRefresh = ["igmp", "mld"].map(function(protocol) {
     apply.addEventListener("click", function() {
         update(protocol + (input.checked ? " on" : " off"));
     });
-    $(protocol + "-refresh").addEventListener("click", function() { update(); });
     return update;
+});
+var routerRefresh = ["igmp", "mld"].map(function(protocol) {
+    var vlan = protocol === "igmp" ? $("igmp-router-vlan") : null;
+    var fields = $(protocol + "-router-fields");
+    var picks = $(protocol + "-router-ports");
+    var apply = $(protocol + "-router-apply");
+    var query = protocol + " router";
+    var rules = new Map();
+    var busy = false;
+
+    function currentPorts() {
+        return rules.get(vlan ? +vlan.value : 0) || "";
+    }
+    function selectedPorts() {
+        return Array.from(picks.querySelectorAll(":checked"), function(input) {
+            return input.value;
+        }).sort().join(" ");
+    }
+    function renderPorts() {
+        var current = currentPorts().split(" ");
+        var ports = vlan && !vlan.value ? [] : S.ports;
+        picks.replaceChildren(...ports.map(function(port) {
+            var input = h("input", {type: "checkbox", value: port.port});
+            input.checked = current.includes(String(port.port));
+            return h("label", null, [input, document.createTextNode(" " + portLabel(port))]);
+        }));
+        apply.disabled = true;
+    }
+    async function refresh(command) {
+        if (busy) return;
+        busy = fields.disabled = true;
+        try {
+            if (command) await postCmd(command, true).catch(function(error) {
+                toast(error.message, "err");
+            });
+            if (!S.n) await pollStatus();
+            var response = await postCmd(query, true);
+            var body = response.body.trim();
+            var next = new Map();
+            if (vlan) {
+                if (body && body !== "OK") body.split(/\r?\n/).forEach(function(line) {
+                    var match = /^(\d{1,4}) ((?:[1-9] )*[1-9])$/.exec(line.trim());
+                    if (!match) throw new Error(t("feature_load_error"));
+                    next.set(+match[1], match[2].split(" ").sort().join(" "));
+                });
+                var list = await getJSON("/vlanlist.json");
+                var previous = vlan.value;
+                vlan.replaceChildren(...list.vlan.map(function(entry) {
+                    return h("option", {value: entry.id,
+                        text: entry.name ? entry.id + " · " + entry.name : String(entry.id)});
+                }));
+                if (list.vlan.some(function(entry) { return String(entry.id) === previous; }))
+                    vlan.value = previous;
+            } else {
+                var match = /^ports((?: [1-9])*)$/.exec(body);
+                if (!match) throw new Error(t("feature_load_error"));
+                next.set(0, match[1].trim().split(" ").sort().join(" "));
+            }
+            rules = next;
+            renderPorts();
+            fields.disabled = false;
+        } catch (error) {
+            toast(error.message, "err");
+        } finally {
+            busy = false;
+        }
+    }
+
+    if (vlan) vlan.addEventListener("change", renderPorts);
+    picks.addEventListener("change", function() {
+        apply.disabled = selectedPorts() === currentPorts();
+    });
+    apply.addEventListener("click", function() {
+        var ports = selectedPorts();
+        if (ports === currentPorts()) return;
+        if (vlan) refresh(query + " " + vlan.value + " " + (ports || "delete"));
+        else refresh(query + " " + (ports || "off"));
+    });
+    return refresh;
+});
+["igmp", "mld"].forEach(function(protocol, index) {
+    $(protocol + "-refresh").addEventListener("click", function() {
+        multicastRefresh[index]();
+        routerRefresh[index]();
+    });
 });
 tabHooks.multicast = {
     enter: function() {
         multicastRefresh.forEach(function(refresh) { refresh(); });
+        routerRefresh.forEach(function(refresh) { refresh(); });
     }
 };
 
@@ -4515,9 +4650,50 @@ function rebootSwitch() {
 }
 
 $("sy-reboot").addEventListener("click", function() {
-    confirmModal(t("sy_reboot_q"), S.dirty ? t("sy_reboot_d") : "", function() {
+    var detail = t("sy_reboot_interrupt");
+    if (S.dirty) detail += " " + t("sy_reboot_d");
+    confirmModal(t("sy_reboot_q"), detail, function() {
         rebootSwitch().catch(function(error) { toast(error.message, "err"); });
     });
+});
+
+var rebootFields = $("sy-reboot-fields"), rebootTime = $("sy-reboot-time");
+var rebootDays = Array.from(rebootFields.querySelectorAll("input[type=checkbox]"));
+var rebootSchedule, rebootBusy = false;
+
+async function loadRebootSchedule(command) {
+    if (rebootBusy) return;
+    rebootBusy = rebootFields.disabled = true;
+    try {
+        if (command && command !== rebootSchedule) await postCmd(command);
+    } catch (error) {
+        toast(error.message, "err");
+    }
+    try {
+        var response = await postCmd("reboot schedule", true);
+        var match = /^(\d+) (\d+)$/.exec(response.body.trim());
+        if (!match) throw new Error(t("feature_load_error"));
+        var days = Number(match[1]), minute = Number(match[2]);
+        rebootDays.forEach(function(day, i) { day.checked = !!(days & (1 << i)); });
+        rebootTime.value = [Math.floor(minute / 60), minute % 60].map(function(value) {
+            return String(value).padStart(2, "0");
+        }).join(":");
+        rebootSchedule = "reboot schedule " + days + " " + minute;
+    } catch (error) {
+        toast(error.message, "err");
+    } finally {
+        rebootBusy = false;
+        rebootFields.disabled = !rebootSchedule;
+    }
+}
+
+$("sy-reboot-form").addEventListener("submit", function(event) {
+    event.preventDefault();
+    var days = rebootDays.reduce(function(mask, day, i) {
+        return day.checked ? mask | (1 << i) : mask;
+    }, 0);
+    var time = rebootTime.value.split(":").map(Number);
+    loadRebootSchedule("reboot schedule " + days + " " + (time[0] * 60 + time[1]));
 });
 
 $("sy-factory-reset").addEventListener("click", function() {
@@ -4597,6 +4773,48 @@ $("cfgreload").addEventListener("click", cfgReload);
 $("cfgwrite").addEventListener("click", function() {
     writeConfig(unmaskConfig($("cfgedit").value, configSecrets), t("cw_title"));
 });
+
+$("cfgbackup").addEventListener("click", async function() {
+    this.disabled = true;
+    try {
+        var response = await api("/config", undefined, true);
+        if (!response.ok) throw new Error(t("feature_load_error"));
+        var now = new Date();
+        var parts = [now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()]
+            .map(function(value) { return String(value).padStart(2, "0"); });
+        var host = (S.info.hostname || location.hostname).replace(/[<>:"/\\|?*\x00-\x1f]/g, "_");
+        var stamp = now.getFullYear() + parts[0] + parts[1] + "-" + parts.slice(2).join("");
+        var url = URL.createObjectURL(response.body);
+        var link = h("a", { href: url, download: "rtlplayground-" + host + "-" + stamp + ".txt" });
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    } catch (error) {
+        toast(error.message, "err");
+    } finally {
+        this.disabled = false;
+    }
+});
+
+$("cfgimport").addEventListener("click", function() { $("cfgfile").click(); });
+$("cfgfile").addEventListener("change", async function() {
+    var file = this.files[0];
+    this.value = "";
+    if (!file) return;
+    if (file.size > 4095) {
+        toast(t("cw_toolarge"), "err");
+        return;
+    }
+    try {
+        var config = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+        if (!config.trim() || config.includes("\0")) throw new Error();
+        writeConfig(config, t("cw_title"));
+    } catch (_) {
+        toast(t("sy_cfg_bad_file"), "err");
+    }
+});
+
 function tzText(m) {
     var a = Math.abs(m);
     return (m < 0 ? "-" : "+") + String(Math.floor(a / 60)).padStart(2, "0") + ":" + String(a % 60).padStart(2, "0")
@@ -4763,6 +4981,7 @@ tabHooks.system = {
     enter: function() {
         sysLoad();
         ntpLoad();
+        loadRebootSchedule();
         updateLeds();
         startClock();
     },
@@ -4779,6 +4998,7 @@ var CONF_OVERWRITE = [
     /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,
     /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
+    /^reboot\s+schedule\b/,
     /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
     /^pvid\s+\d{1,2}\b/,
     /^port\s+\d{1,2}(?!\s+(name|lldp|dot1x)\b)/, /^port\s+\d{1,2}\s+name\b/,
@@ -4787,10 +5007,12 @@ var CONF_OVERWRITE = [
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
-    /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/,
+    /^mld router\b/,
+    /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(snmp|dot1x)\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(poe port [1-8])\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(igmp|mld|snmp|dot1x)\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(poe port [1-8])\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
@@ -4813,8 +5035,20 @@ function mergeConf(base, texts) {
                 drop(new RegExp("^wol schedule " + m[1] + " "));
                 return;
             }
-            if ((m = line.match(/^vlan (?!1 )(\d{1,4}) d$/))) {
-                drop(new RegExp("^vlan " + m[1] + "( |$)"));
+            if ((m = line.match(/^vlan (\d{1,4}) d$/))) {
+                var deletedVid = Number(m[1]);
+                if (deletedVid !== 1) drop(new RegExp("^vlan 0*" + deletedVid + "( |$)"));
+                drop(new RegExp("^igmp router 0*" + deletedVid + " "));
+                return;
+            }
+            if ((m = line.match(/^igmp router (\d{1,4}) (delete|(?:[1-9] )*[1-9])$/))) {
+                var vid = Number(m[1]);
+                drop(new RegExp("^igmp router 0*" + vid + " "));
+                if (m[2] !== "delete") conf.push("igmp router " + vid + " " + m[2]);
+                return;
+            }
+            if (line === "mld router off") {
+                drop(/^mld router /);
                 return;
             }
             if ((m = line.match(/^lag (\d) d$/))) {
@@ -4941,11 +5175,12 @@ function mergeConf(base, texts) {
     var dhcpd = conf.filter(function(c) { return /^dhcpd (pool|settings|on|off)\b/.test(c); });
     dhcpd = dhcpd.filter(function(c) { return !/^dhcpd (on|off)$/.test(c); })
         .concat(dhcpd.filter(function(c) { return /^dhcpd (on|off)$/.test(c); }));
+    var igmpRouters = conf.filter(function(c) { return /^igmp router /.test(c); });
     return conf.filter(function(c) {
-        return !/^dhcpd (pool|settings|on|off)\b/.test(c);
+        return !/^(dhcpd (pool|settings|on|off)\b|igmp router )/.test(c);
     }).map(function(c) {
         return /^acl \d{1,2} /.test(c) ? rules[k++] : c
-    }).concat(dhcpd);
+    }).concat(igmpRouters, dhcpd);
 }
 
 function writeConfig(txt, title, savedLog, reboot) {
@@ -5117,6 +5352,20 @@ function saveRunningConfig(network, mac) {
     });
 }
 $("saveBtn").addEventListener("click", function() { saveRunningConfig(); });
+$("logout-form").addEventListener("submit", async function(event) {
+    event.preventDefault();
+    var button = this.querySelector("button");
+    button.disabled = true;
+    try {
+        // Let the request queue finish the POST before opening a new page.
+        var response = await api("/logout", {method: "POST", redirect: "manual"});
+        if (response.status !== 0) throw new Error(t("feature_load_error"));
+        location.replace("/login.html");
+    } catch (error) {
+        button.disabled = false;
+        toast(error.message, "err");
+    }
+});
 
 var fwBuf = null,
     fwOther = false;
