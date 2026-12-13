@@ -30,10 +30,11 @@ bool snmp_hw_port_macs(uint8_t port) __banked;
 extern __xdata uint8_t snmp_mac_blob[6 * SNMP_PORT_MAC_MAX];
 extern __xdata uint8_t snmp_mac_blob_len;
 
-/* Per-request bucket cache: one whole-table traversal fills a list per chip
- * port, so a GETBULK covering every port costs a single ~100 ms scan instead
- * of one per port. The agent invalidates the cache at the start of each
- * request. Costs 9 * 24 * 6 bytes of XDATA; build with
+/* Bucket cache: one whole-table traversal fills a list per chip port, so a
+ * request covering every port costs a single ~100 ms scan instead of one per
+ * port. A snapshot is reused for 64 ticks (2 s of 31.25 ms): net-snmp walks a
+ * column with one GETNEXT per row, so a nine-row walk also costs one scan.
+ * Costs 9 * 24 * 6 bytes of XDATA; build with
  * -DSNMP_PER_PORT_MAC_CACHE=0 to fall back to per-port scans. */
 #ifndef SNMP_PER_PORT_MAC_CACHE
 #define SNMP_PER_PORT_MAC_CACHE 1
