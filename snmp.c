@@ -534,8 +534,8 @@ static bool value(void)
 	if (group == 31 && col == 20) {
 		/* Learned unicast MAC list on this port: raw 6 bytes per MAC
 		 * (carbon topology per-port device grouping). With the bucket
-		 * cache one table traversal serves every port of the request;
-		 * the agent drops the cache once the reply is built. */
+		 * cache one table traversal serves every port for ~2 s, so a
+		 * GETNEXT-per-row walk costs one scan instead of nine. */
 #if SNMP_PER_PORT_MAC_CACHE
 		if (!snmp_hw_all_macs())
 			return false;
@@ -764,10 +764,6 @@ uint16_t snmp_process(__xdata const uint8_t *__xdata input, __xdata uint16_t len
 			return 0;
 	}
 	request = input;
-#if SNMP_PER_PORT_MAC_CACHE
-	/* The per-port MAC buckets are valid for this request only. */
-	snmp_hw_macs_invalidate();
-#endif
 	if (!parse(length))
 		return 0;
 	pos = SNMP_MAX_MESSAGE;
