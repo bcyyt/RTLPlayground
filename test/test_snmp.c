@@ -485,6 +485,9 @@ int main(void)
 
 	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_below, sizeof(oid_below));
 	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+	      !memcmp(vb.oid, oid_sysdescr, vb.oidlen) && vb.oidlen == sizeof(oid_sysdescr),
+	      "GETNEXT from below the view starts at sysDescr");
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
 		      !memcmp(vb.oid, oid_ifnumber, vb.oidlen) && vb.oidlen == sizeof(oid_ifnumber),
 		      "GETNEXT from below the view starts at ifNumber");
 
