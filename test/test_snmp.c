@@ -305,6 +305,18 @@ static const uint8_t oid_inerrors1[] = { 0x2b, 6, 1, 2, 1, 2, 2, 1, 14, 1 };
 static const uint8_t oid_macs1[] = { 0x2b, 6, 1, 2, 1, 31, 1, 1, 1, 20, 1 };
 static const uint8_t oid_macs9[] = { 0x2b, 6, 1, 2, 1, 31, 1, 1, 1, 20, 9 };
 static const uint8_t oid_portname1[] = { 0x2b, 6, 1, 2, 1, 31, 1, 1, 1, 18, 1 };
+/* Seed-path edges: column gaps, a group between the tables, deeper arcs
+ * and out-of-range rows must answer exactly like a full enumeration. */
+static const uint8_t oid_below[] = { 0x2b, 6, 1, 2, 0, 1 };
+static const uint8_t oid_ifgap12[] = { 0x2b, 6, 1, 2, 1, 2, 2, 1, 12, 1 };
+static const uint8_t oid_group9[] = { 0x2b, 6, 1, 2, 1, 9, 1, 0 };
+static const uint8_t oid_xcol0row5[] = { 0x2b, 6, 1, 2, 1, 31, 1, 1, 1, 0, 5 };
+static const uint8_t oid_xcols1[] = { 0x2b, 6, 1, 2, 1, 31, 1, 1, 1, 1, 1 };
+static const uint8_t oid_xgap19[] = { 0x2b, 6, 1, 2, 1, 31, 1, 1, 1, 19, 1 };
+static const uint8_t oid_deepmac6[] = { 0x2b, 6, 1, 2, 1, 31, 1, 1, 1, 20, 6, 7 };
+static const uint8_t oid_macs7[] = { 0x2b, 6, 1, 2, 1, 31, 1, 1, 1, 20, 7 };
+static const uint8_t oid_row25[] = { 0x2b, 6, 1, 2, 1, 31, 1, 1, 1, 20, 25 };
+static const uint8_t oid_above[] = { 83, 3, 6, 1, 2, 1, 1, 1, 0 };
 
 static const uint8_t mac_a[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x0a };
 static const uint8_t mac_b[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x0b };
@@ -468,6 +480,68 @@ int main(void)
 	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_macs9, sizeof(oid_macs9));
 	CHECK(varbind_at(resp, n, 0, &vb) && vb.tag == SNMP_END_OF_MIB,
 	      "GETNEXT past the last object is endOfMibView");
+
+	/* ---- seeded walk edges ---- */
+
+	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_below, sizeof(oid_below));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      !memcmp(vb.oid, oid_ifnumber, vb.oidlen) && vb.oidlen == sizeof(oid_ifnumber),
+		      "GETNEXT from below the view starts at ifNumber");
+
+	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_above, sizeof(oid_above));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      vb.tag == SNMP_END_OF_MIB,
+		      "GETNEXT from past the view is endOfMibView");
+
+	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_ifgap12, sizeof(oid_ifgap12));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      !memcmp(vb.oid, oid_inerrors1, vb.oidlen) && vb.oidlen == sizeof(oid_inerrors1),
+		      "GETNEXT from an interface gap column reaches the next column");
+
+	n = ask(SNMP_PDU_GET, 0, 0, oid_ifgap12, sizeof(oid_ifgap12));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      vb.tag == SNMP_NO_SUCH_OBJECT,
+		      "an interface gap column is noSuchObject");
+
+	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_group9, sizeof(oid_group9));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      !memcmp(vb.oid, oid_xcols1, vb.oidlen) && vb.oidlen == sizeof(oid_xcols1),
+		      "GETNEXT from an unsupported group lands on the vendor table");
+
+	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_xcol0row5, sizeof(oid_xcol0row5));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      !memcmp(vb.oid, oid_xcols1, vb.oidlen) && vb.oidlen == sizeof(oid_xcols1),
+		      "a zero vendor column cannot skip column 1 rows");
+
+	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_xgap19, sizeof(oid_xgap19));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      !memcmp(vb.oid, oid_macs1, vb.oidlen) && vb.oidlen == sizeof(oid_macs1),
+		      "GETNEXT from a vendor gap column reaches the MAC column");
+
+	n = ask(SNMP_PDU_GET, 0, 0, oid_xgap19, sizeof(oid_xgap19));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      vb.tag == SNMP_NO_SUCH_OBJECT,
+		      "a vendor gap column is noSuchObject");
+
+	n = ask(SNMP_PDU_GET, 0, 0, oid_deepmac6, sizeof(oid_deepmac6));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      vb.tag == SNMP_NO_SUCH_INSTANCE,
+		      "an instance below a real MAC object is noSuchInstance");
+
+	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_deepmac6, sizeof(oid_deepmac6));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      !memcmp(vb.oid, oid_macs7, vb.oidlen) && vb.oidlen == sizeof(oid_macs7),
+		      "GETNEXT from a deep instance continues the row sequence");
+
+	n = ask(SNMP_PDU_GET, 0, 0, oid_row25, sizeof(oid_row25));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      vb.tag == SNMP_NO_SUCH_INSTANCE,
+		      "a row past the table is noSuchInstance under a real column");
+
+	n = ask(SNMP_PDU_GETNEXT, 0, 0, oid_row25, sizeof(oid_row25));
+	CHECK(n > 0 && varbind_at(resp, n, 0, &vb) &&
+		      vb.tag == SNMP_END_OF_MIB,
+		      "GETNEXT past the last row is endOfMibView");
 
 	/* ---- GETBULK ---- */
 	n = ask(SNMP_PDU_GETBULK, 0, 3, oid_sysdescr, sizeof(oid_sysdescr));
