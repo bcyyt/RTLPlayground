@@ -35,12 +35,12 @@ plan_release() {
     # Tagging still follows the same scheme so the image name embeds
     # the exact commit.
     if [[ ${GITHUB_REF_NAME:-} == probe-cache ]]; then
-        matrix=$(jq -ce (
-            'map(select(.machine == "IKUAI_IK_S3009MT"))'
-            ' | map(.machine) | sort | to_entries'
-            ' | group_by(.key % 8)'
-            ' | {include: map({batch: (.[0].key % 8), machines: (map(.value) | join(" "))})}'
-        ) "$registry")
+        matrix=$(jq -ce \
+            'map(select(.machine == "IKUAI_IK_S3009MT"))' \
+            ' | map(.machine) | sort | to_entries' \
+            ' | group_by(.key % 8)' \
+            ' | {include: map({batch: (.[0].key % 8), machines: (map(.value) | join(" "))})}' \
+            "$registry")
     else
         matrix=$(jq -ce '
         map(.machine) | sort
