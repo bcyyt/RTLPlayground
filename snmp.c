@@ -43,6 +43,9 @@ static __xdata uint8_t excess;
 static __code const uint8_t syscols[] = {1, 3, 4, 5, 6};
 static __code const uint8_t ifcols[] = {1, 2, 3, 5, 7, 8, 10, 11, 14, 16, 17, 20};
 static __code const uint8_t xcols[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 18, 20};
+/* Root every exposed object lives under; the walk seed trusts the column
+ * shape branches only after the request matched it. */
+static __code const uint8_t view_root[] = {1, 3, 6, 1, 2, 1};
 
 void snmp_init(void) __banked
 {
@@ -335,9 +338,112 @@ static uint8_t lookup(__xdata uint16_t resume)
 	 * so jump straight to that slot instead of counting from the first one. */
 	__xdata volatile uint16_t s = 0;
 	if (!resume) {
-		seek_group = 1;
+		/* Seed the walk from the request OID instead of enumerating from
+		 * ordinal 1: probing one slot costs ~0.4 ms on this core and the
+		 * vendor columns sit ~250 slots in, so a single GET of a MAC-
+		 * table object spent >100 ms flipping through the whole MIB
+		 * before ever reaching it. The candidates are walked in strict
+		 * OID order, so the seed rounds down to the LAST candidate that
+		 * can still satisfy the stop test. Slots below the seed are
+		 * strictly smaller than the request: they can neither equal it
+		 * for a GET nor stop a GETNEXT, and object_prefix() cannot lose
+		 * a prefix either, because a candidate that is a prefix of the
+		 * request is itself at or below the floor. seek_group 32 stands
+		 * past the last group and leaves nothing to walk: the loop then
+		 * answers end-of-view exactly like a full enumeration. Scratch
+		 * reuses the walk locals below (XDATA): internal RAM has no
+		 * bytes to spare for seed temporaries. group holds 1, 2, 31 for
+		 * the shape branches, 0 below the view, 255 past it, and any
+		 * other value means a group between 2 and 31, where nothing
+		 * lives but the interface tables are already behind. */
 		seek_col = 0;
 		seek_index = 1;
+		if (arc_count < 6) {
+			/* A strict prefix of the view root: below every candidate. */
+			seek_group = 1;
+		} else {
+			group = 1;
+			for (c = 0; c < 6; ++c) {
+				if (arcs[c] != view_root[c]) {
+					group = arcs[c] > view_root[c] ? 255 : 0;
+					break;
+				}
+			}
+			if (group == 1)
+				/* The full 32-bit arc decides: a giant value is past
+				 * the view, not a truncated group number. */
+				group = arcs[6] > 31 ? 255 : arcs[6];
+			if (group == 255) {
+				seek_group = 32;
+			} else if (!group) {
+				seek_group = 1;
+			} else if (group == 1) {
+				seek_group = 1;
+				/* Floor among the system columns. */
+				if (arc_count > 7) {
+					while (seek_col < sizeof(syscols) &&
+					       (uint32_t)syscols[seek_col] <= arcs[7])
+						++seek_col;
+					if (seek_col)
+						--seek_col;
+				}
+			} else if (group == 2) {
+				seek_group = 2;
+				if (arc_count > 7) {
+					if (arcs[7] > 2) {
+						seek_group = 31;
+					} else if (arcs[7] == 2 && arc_count > 8) {
+						if (arcs[8] > 1) {
+							seek_group = 31;
+						} else if (arcs[8] == 1 && arc_count > 9) {
+							/* Inside ifEntry: position 0 is the
+							 * ifNumber scalar, 1..12 are ifcols. */
+							seek_col = 1;
+							while (seek_col <= sizeof(ifcols) &&
+							       (uint32_t)ifcols[seek_col - 1] <= arcs[9])
+								++seek_col;
+							--seek_col;
+							if (seek_col && arc_count > 10 &&
+							    arcs[10] >= 1)
+								seek_index = arcs[10] > 9 ? 9 : arcs[10];
+						}
+					}
+					/* [..,2,0/1,..] and [..,2,2,0/1] stay at ifNumber:
+					 * the deeper shapes are a prefix of row 1. */
+				}
+			} else if (group == 31) {
+				seek_group = 31;
+				if (arc_count > 7) {
+					if (arcs[7] > 1) {
+						seek_group = 32;
+					} else if (arcs[7] == 1 && arc_count > 8) {
+						if (arcs[8] > 1) {
+							seek_group = 32;
+						} else if (arcs[8] == 1 && arc_count > 9) {
+							if (arcs[9] > 1) {
+								seek_group = 32;
+							} else if (arcs[9] == 1 && arc_count > 10 &&
+								   arcs[10] >= 1) {
+								/* Floor across the vendor columns. The arcs[10] guard
+								 * keeps position 0 a real column 1 floor, so the row clamp
+								 * never skips rows of a column the request has not entered
+								 * yet. */
+								while (seek_col < sizeof(xcols) &&
+								       (uint32_t)xcols[seek_col] <= arcs[10])
+									++seek_col;
+								--seek_col;
+								if (arc_count > 11 && arcs[11] >= 1)
+									seek_index = arcs[11] > 9 ? 9 : arcs[11];
+							}
+						}
+					}
+					/* [..,31,1] etc.: floor is the end of group 2. */
+				}
+			} else {
+				/* Between the interface and vendor groups. */
+				seek_group = 31;
+			}
+		}
 	} else if (resume <= 5) {
 		seek_group = 1;
 		seek_col = resume - 1;
