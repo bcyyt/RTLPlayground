@@ -461,6 +461,23 @@ static void text_x(__xdata const char *s, __xdata uint8_t cap)
 		++n;
 	bytes(ASN_OCTET_STRING, (const __xdata uint8_t *)s, n);
 }
+/* Probe only: decimal ASCII of `v` into `b` at `at`, returns the new end. */
+#if SNMP_PER_PORT_MAC_CACHE
+static __xdata uint8_t probe_dec(__xdata char *b, __xdata uint8_t at,
+				 __xdata uint16_t v)
+{
+	__xdata char tmp[5];
+	__xdata uint8_t n = 0;
+
+	do {
+		tmp[n++] = '0' + v % 10;
+		v /= 10;
+	} while (v);
+	while (n)
+		b[at++] = tmp[--n];
+	return at;
+}
+#endif
 static void native_counter(uint8_t tag)
 {
 	__xdata uint8_t start = tag == ASN_COUNTER64 ? 0 : 4, i = 8;
@@ -505,9 +522,34 @@ static bool value(void)
 			wrap(ASN_OCTET_STRING, end);
 		} else if (col == 5)
 			text_x(hostname, sizeof(hostname));
-		else if (col == 4 || col == 6)
+		else if (col == 4)
 			bytes(ASN_OCTET_STRING, snmp_community, 0);
-		else {
+		else if (col == 6) {
+#if SNMP_PER_PORT_MAC_CACHE
+			/* Probe only: sysLocation reports the MAC snapshot cache so a
+			 * live switch tells window hits from re-scans apart. Format
+			 * "S<walks> A<age in ticks>", with A=none when no snapshot.
+			 * The diagnostic path must not disturb the window itself. */
+			__xdata char buf[13];
+			__xdata uint16_t age = snmp_cache_age();
+			__xdata uint8_t at = 0;
+
+			buf[at++] = 'S';
+			at = probe_dec(buf, at, snmp_cache_scans);
+			buf[at++] = ' ';
+			buf[at++] = 'A';
+			if (age == 0xffff) {
+				buf[at++] = 'n';
+				buf[at++] = 'o';
+				buf[at++] = 'n';
+				buf[at++] = 'e';
+			} else
+				at = probe_dec(buf, at, age);
+			bytes(ASN_OCTET_STRING, (const __xdata uint8_t *)buf, at);
+#else
+			bytes(ASN_OCTET_STRING, snmp_community, 0);
+#endif
+		} else {
 			enabled = EA;
 			EA = 0;
 			v = snmp_uptime;

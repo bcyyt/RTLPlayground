@@ -32,9 +32,9 @@ extern __xdata uint8_t snmp_mac_blob_len;
 
 /* Bucket cache: one whole-table traversal fills a list per chip port, so a
  * request covering every port costs a single ~100 ms scan instead of one per
- * port. A snapshot is reused for 64 ticks (2 s of 31.25 ms): net-snmp walks a
- * column with one GETNEXT per row, so a nine-row walk also costs one scan.
- * Costs 9 * 24 * 6 bytes of XDATA; build with
+ * port. A snapshot is reused for 2 * SYS_TICK_HZ ticks (2 s at 200 Hz):
+ * net-snmp walks a column with one GETNEXT per row, so a nine-row walk also
+ * costs one scan. Costs 9 * 24 * 6 bytes of XDATA; build with
  * -DSNMP_PER_PORT_MAC_CACHE=0 to fall back to per-port scans. */
 #ifndef SNMP_PER_PORT_MAC_CACHE
 #define SNMP_PER_PORT_MAC_CACHE 1
@@ -45,6 +45,10 @@ extern __xdata uint8_t snmp_mac_buckets[SNMP_MAC_BUCKETS][SNMP_PORT_MAC_MAX][6];
 extern __xdata uint8_t snmp_mac_bucket_count[SNMP_MAC_BUCKETS];
 void snmp_hw_macs_invalidate(void) __banked;
 bool snmp_hw_all_macs(void) __banked;
+/* Probe only: full-table walks since boot, and the current snapshot age
+ * in ticks (0xffff = no snapshot). sysLocation reports them on probe builds. */
+extern __xdata uint16_t snmp_cache_scans;
+uint16_t snmp_cache_age(void) __banked;
 #endif
 /* A timed-out statistics request refuses further requests, without touching the
  * engine, until the SFR engine and STAT_GET are both observed idle; the next

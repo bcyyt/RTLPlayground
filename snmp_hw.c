@@ -52,6 +52,18 @@ static __xdata uint32_t mac_cache_tick;
 
 extern volatile __xdata uint32_t ticks;
 
+/* Probe only: full-table walks since boot, so a live switch shows
+ * whether each MAC request re-scans or hits the snapshot window. */
+__xdata uint16_t snmp_cache_scans;
+
+/* Probe only: snapshot age in ticks, 0xffff when none is held. */
+uint16_t snmp_cache_age(void) __banked
+{
+	if (!mac_cache_valid)
+		return 0xffff;
+	return (uint16_t)(ticks - mac_cache_tick);
+}
+
 void snmp_hw_macs_invalidate(void) __banked
 {
 	mac_cache_valid = 0;
@@ -73,6 +85,7 @@ bool snmp_hw_all_macs(void) __banked
 	now = ticks;
 	if (mac_cache_valid && (uint32_t)(now - mac_cache_tick) < (uint32_t)(2 * SYS_TICK_HZ))
 		return true;
+	++snmp_cache_scans;
 	for (i = 0; i < SNMP_MAC_BUCKETS; i++)
 		snmp_mac_bucket_count[i] = 0;
 	port_l2_mac_walk_begin();

@@ -107,6 +107,15 @@ bool snmp_hw_port_macs(uint8_t port)
 uint8_t snmp_mac_buckets[SNMP_MAC_BUCKETS][SNMP_PORT_MAC_MAX][6];
 uint8_t snmp_mac_bucket_count[SNMP_MAC_BUCKETS];
 
+/* Probe build: sysLocation reports these; the host run only needs them
+ * to exist, the window itself lives in snmp_hw.c which is mocked here. */
+uint16_t snmp_cache_scans;
+
+uint16_t snmp_cache_age(void)
+{
+	return 0xffff;
+}
+
 void snmp_hw_macs_invalidate(void) { }
 
 bool snmp_hw_all_macs(void)

@@ -69,7 +69,9 @@ jobs:
         run: bash tools/ci-firmware.sh validate "$BASELINE"
 
   prepare:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    # Probe-cache is a diagnostic branch: it builds one board, keeps the
+    # artifacts, and never publishes a release.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.ref == 'refs/heads/probe-cache'
     needs: validate
     runs-on: ubuntu-latest
     permissions:
@@ -123,26 +125,3 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  release:
-    needs: [prepare, build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@main
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !/doc/
-      - uses: actions/download-artifact@main
-        with:
-          pattern: firmware-${{ needs.prepare.outputs.version }}-*
-          path: dist
-          merge-multiple: true
-      - name: Publish all verified firmware images
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: bash tools/ci-firmware.sh publish "$VERSION"
