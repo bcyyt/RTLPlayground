@@ -30,7 +30,6 @@ validate() {
 
 plan_release() {
     local matrix day tags last version short_hash
-    local machine_filter
     # Probe-cache only flashes IK-S3009MT: build that one board so the
     # artifacts stay small and the pipeline fast. Tagging still follows the
     # same scheme so the image name embeds the exact commit.
@@ -39,15 +38,28 @@ plan_release() {
     else
         machine_filter='.'
     fi
-    matrix=$(jq -ce "$machine_filter |
+    # Probe-cache changes only the machine set it flashes: build that
+    # one board so the artifacts stay small and the pipeline fast.
+    # Tagging still follows the same scheme so the image name embeds
+    # the exact commit.
+    if [[ ${GITHUB_REF_NAME:-} == probe-cache ]]; then
+        matrix=$(jq -ce (
+            'map(select(.machine == "IKUAI_IK_S3009MT"))'
+            ' | map(.machine) | sort | to_entries'
+            ' | group_by(.key % 8)'
+            ' | {include: map({batch: (.[0].key % 8), machines: (map(.value) | join(" "))})}'
+        ) "$registry")
+    else
+        matrix=$(jq -ce '
         map(.machine) | sort
         | if length == 0 or length != (unique | length)
              or any(.[]; test("^[A-Za-z0-9_][A-Za-z0-9_-]*$") | not)
-           then error("machine registry must contain unique, filename-safe machine names")
-           else . end
+          then error("machine registry must contain unique, filename-safe machine names")
+          else . end
         | to_entries | group_by(.key % 8)
-        | {include: map({batch: (.[0].key % 8), machines: (map(.value) | join(" "))})}
-    " "$registry")
+        | {include: map({batch: (.[0].key % 8), machines: (map(.value) | join(" "))})}'
+        "$registry")
+    fi
     day=$(TZ=Asia/Shanghai date +%Y%m%d)
     short_hash=${GITHUB_SHA:0:7}
     tags=$(git ls-remote --tags --refs origin "refs/tags/$day-r*-$short_hash")
