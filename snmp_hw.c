@@ -46,7 +46,9 @@ bool snmp_hw_port_macs(uint8_t port) __banked
 __xdata uint8_t snmp_mac_buckets[SNMP_MAC_BUCKETS][SNMP_PORT_MAC_MAX][6];
 __xdata uint8_t snmp_mac_bucket_count[SNMP_MAC_BUCKETS];
 static __xdata uint8_t mac_cache_valid;
-static __xdata uint8_t mac_cache_tick;
+/* 32 bits on purpose: the 2 s window is 2 * SYS_TICK_HZ ticks (400 at
+ * 200 Hz); an 8-bit wrap check expired it after 0.32 s. */
+static __xdata uint32_t mac_cache_tick;
 
 extern volatile __xdata uint32_t ticks;
 
@@ -62,14 +64,14 @@ void snmp_hw_macs_invalidate(void) __banked
 bool snmp_hw_all_macs(void) __banked
 {
 	__xdata uint8_t mac[6], port, i, n;
-	__xdata uint8_t now;
+	__xdata uint32_t now;
 
-	/* Reuse a snapshot for 64 ticks (2 s of 31.25 ms) instead of dropping it
-	 * per request: net-snmp walks a column with one GETNEXT per row, so a
-	 * nine-row walk then costs one scan instead of nine. The 2 s window also
-	 * covers a whole GETBULK, which is served by the first row anyway. */
-	now = (uint8_t)ticks;
-	if (mac_cache_valid && (uint8_t)(now - mac_cache_tick) < 64)
+	/* Reuse a snapshot for 2 s instead of dropping it per request: net-snmp
+	 * walks a column with one GETNEXT per row, so a nine-row walk then costs
+	 * one scan instead of nine. The window is 2 * SYS_TICK_HZ ticks (400 at
+	 * 200 Hz) and the comparison is 32-bit, so it cannot wrap early. */
+	now = ticks;
+	if (mac_cache_valid && (uint32_t)(now - mac_cache_tick) < (uint32_t)(2 * SYS_TICK_HZ))
 		return true;
 	for (i = 0; i < SNMP_MAC_BUCKETS; i++)
 		snmp_mac_bucket_count[i] = 0;
@@ -85,7 +87,7 @@ bool snmp_hw_all_macs(void) __banked
 		snmp_mac_bucket_count[port] = n + 1;
 	}
 	mac_cache_valid = 1;
-	mac_cache_tick = (uint8_t)ticks;
+	mac_cache_tick = ticks;
 	return true;
 }
 #endif
