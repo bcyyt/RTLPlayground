@@ -30,14 +30,6 @@ validate() {
 
 plan_release() {
     local matrix day tags last version short_hash
-    # Probe-cache only flashes IK-S3009MT: build that one board so the
-    # artifacts stay small and the pipeline fast. Tagging still follows the
-    # same scheme so the image name embeds the exact commit.
-    if [[ ${GITHUB_REF_NAME:-} == probe-cache ]]; then
-        machine_filter='map(select(.machine == "IKUAI_IK_S3009MT"))'
-    else
-        machine_filter='.'
-    fi
     # Probe-cache changes only the machine set it flashes: build that
     # one board so the artifacts stay small and the pipeline fast.
     # Tagging still follows the same scheme so the image name embeds
